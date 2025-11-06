@@ -1,0 +1,106 @@
+﻿.popup-dialog {
+    padding: 24px;
+
+    &__content {
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+    }
+
+    &__icon {
+        margin-bottom: 16px;
+    }
+
+    &__main-noti {
+        font-family: Noto Sans;
+        font-size: 24px;
+        font-weight: 700;
+        line-height: 32.69px;
+        text-align: center;
+        text-underline-position: from-font;
+        text-decoration-skip-ink: none;
+        color: #394049;
+        margin-bottom: 8px;
+    }
+
+    &__content-text {
+        font-family: Noto Sans;
+        font-size: 14px;
+        font-weight: 400;
+        line-height: 19.07px;
+        text-align: center;
+        text-underline-position: from-font;
+        text-decoration-skip-ink: none;
+        color: $grey;
+        margin-bottom: 24px;
+        white-space: pre-wrap;
+    }
+
+    &__button {
+        background: linear-gradient(70.15deg, #066BFC 16.67%, #5EA1FD 100%);
+        border-radius: 6px;
+        color: #FFFFFF;
+        padding: 10px 24px;
+
+        &-text {
+            font-family: Noto Sans;
+            font-size: 14px;
+            font-weight: 600;
+            line-height: 21px;
+            text-align: center;
+            text-underline-position: from-font;
+            text-decoration-skip-ink: none;
+            color: #FFFFFF;
+            text-transform: none;
+        }
+    }
+
+    &__button-container {
+        justify-content: center;
+        display: flex;
+        flex-direction: row;
+        gap: 20px;
+
+        .popup-dialog__button {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px 24px;
+
+            &--primary_outlined {
+                background: white;
+                border: 1px solid #066BFC;
+
+                .popup-dialog__button-text {
+                    color: #066BFC;
+                }
+            }
+
+            &--primary_filled {
+                background: linear-gradient(70.15deg, #066BFC 16.67%, #5EA1FD 100%);
+
+                .popup-dialog__button-text {
+                    color: white;
+                }
+            }
+        }
+/*
+        .popup-dialog__button--primary_outlined {
+            background: white;
+            border: 1px solid #066BFC;
+
+            .popup-dialog__button-text {
+                color: #066BFC;
+            }
+        }
+
+        .popup-dialog__button--primary_filled {
+            background: linear-gradient(70.15deg, #066BFC 16.67%, #5EA1FD 100%);
+
+            .popup-dialog__button-text {
+                color: white;
+            }
+        }*/
+    }
+}

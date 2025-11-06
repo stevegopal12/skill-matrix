@@ -1,0 +1,210 @@
+@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Client.Components.Popup
+@using SkillMapping.Client.Services.Employee
+@using SkillMapping.Shared.DTOs.Employees
+@using SkillMapping.Shared.DTOs.Paging
+
+@page "/employees"
+@inject IEmployeeService EmployeeService
+@inherits PageBase
+
+
+    <div class="employee__view">
+        <MudDataGrid Items="employees" 
+                     Filterable="true" 
+                     FilterMode="@_filterMode" 
+                     FilterCaseSensitivity="@_caseSensitivity"
+                     Dense="true" 
+                     Hover="true" 
+                     Bordered="false" 
+                     @bind-SelectedItem="selectedEmployee" 
+                     Class="mud-custom-data-table p-r-4 p-l-4">
+            <ToolBarContent>
+                <MudText Typo="Typo.h6">Employee Information</MudText>
+                <MudSpacer />
+                <div class="d-flex align-center mr-4">
+                    <MudText Class="mr-2">Show Deleted:</MudText>
+                    <MudSwitch T="bool" Value="showDeleted"
+                               Color="Color.Warning"
+                               ValueChanged="OnShowDeletedChanged" />
+                </div>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" ButtonType="ButtonType.Submit" OnClick="AddEmployee" Class="ml-3 text-transform-none">
+                    Add New
+                </MudButton>
+            </ToolBarContent>
+
+            <Columns>
+                <PropertyColumn Property="x => x.UserName" Title="Employee Name" />
+                <PropertyColumn Property="x => x.Email" Title="Email" />
+                <PropertyColumn Property="x => x.JobTitle" Title="Job Title" />
+                <PropertyColumn Property="x => x.DepartmentName" Title="Department" />
+                <TemplateColumn Title="Status" Filterable="false">
+                    <CellTemplate>
+                        @if (context.Item.IsActive == false || context.Item.DeletedDate.HasValue)
+                        {
+                            <MudChip T="string" Color="Color.Warning" Size="Size.Small">
+                                Inactive
+                            </MudChip>
+                        }
+                        else
+                        {
+                            <MudChip T="string" Color="Color.Success" Size="Size.Small">
+                                Active
+                            </MudChip>
+                        }
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Title="Actions" Filterable="false" Sortable="false">
+                    <CellTemplate>
+                        @if (context.Item.DeletedDate.HasValue || context.Item.IsActive == false)
+                        {
+                            <MudIconButton OnClick="@(() => RestoreEmployeeAction(context.Item))" Icon="@Icons.Material.Outlined.Undo" Variant="Variant.Text" Color="Color.Primary">Restore</MudIconButton>
+                        }
+                        else
+                        {
+                            <MudIconButton OnClick="@(() => EditEmployeeAction(context.Item))" Icon="@Icons.Material.Outlined.Edit" Variant="Variant.Text" Color="Color.Dark">Edit</MudIconButton>
+                            <MudIconButton OnClick="@(() => DeleteEmployeeAction(context.Item))" Icon="@Icons.Material.Outlined.Delete" Variant="Variant.Text" Color="Color.Error">Delete</MudIconButton>
+                        }
+                    </CellTemplate>
+                </TemplateColumn>
+            </Columns>
+
+            <PagerContent>
+                <MudDataGridPager T="EmployeeDTO" />
+            </PagerContent>
+        </MudDataGrid>
+    </div>
+
+
+@code {
+    // List data
+    private IEnumerable<EmployeeDTO> employees;
+    private IEnumerable<EmployeeDTO> allEmployees;
+
+    // State
+    bool isLoading = true;
+    bool showDeleted = false;
+
+    // Model
+    private EmployeeDTO selectedEmployee = null;
+    private EmployeeDTO employeeModel = new EmployeeDTO();
+
+    // MudDataGrid filter properties
+    private DataGridFilterMode _filterMode = DataGridFilterMode.Simple;
+    private DataGridFilterCaseSensitivity _caseSensitivity = DataGridFilterCaseSensitivity.Default;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEmployees();
+    }
+
+
+    private async Task LoadEmployees()
+    {
+        try
+        {
+            // Load ALL employees (both deleted and non-deleted) using GetAllPagingWithProfilesAsync
+            var response = await EmployeeService.GetAllPagingWithProfilesAsync(1, int.MaxValue);
+            if (response?.Items != null)
+            {
+                allEmployees = response.Items;
+                
+                // Filter based on showDeleted flag at client side
+                employees = allEmployees.Where(x => showDeleted ? x.DeletedDate.HasValue || x.IsActive == false : !x.DeletedDate.HasValue && x.IsActive != false).ToList();
+            }
+            else
+            {
+                employees = new List<EmployeeDTO>();
+                allEmployees = new List<EmployeeDTO>();
+            }
+        }
+        catch
+        {
+            employees = new List<EmployeeDTO>();
+            allEmployees = new List<EmployeeDTO>();
+        }
+    }
+
+    private async Task AddEmployee()
+    {
+        var options = new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false };
+        var parameters = new DialogParameters<EmployeeEdit>
+        {
+            { x => x.action, "Add" },
+            { x => x.Input, new EmployeeDTO() }
+        };
+        var dialog = await DialogService.ShowAsync<EmployeeEdit>("Add Employee", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            await LoadEmployees();
+        }
+    }
+
+    private async Task EditEmployeeAction(EmployeeDTO employee)
+    {
+        selectedEmployee = employee;
+        if (selectedEmployee == null) return;
+
+        var options = new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false };
+        var parameters = new DialogParameters<EmployeeEdit>
+        {
+            { x => x.action, "Edit" },
+            { x => x.Input, selectedEmployee }
+        };
+        var dialog = await DialogService.ShowAsync<EmployeeEdit>("Edit Employee", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            await LoadEmployees();
+        }
+    }
+
+    private async Task DeleteEmployeeAction(EmployeeDTO employee)
+    {
+        var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_ConfirmDelete($"Are you sure you want to delete '{employee.UserName}'?"));
+        if (confirm?.Canceled == true) return;
+
+        await EmployeeService.DeleteExceptIsDeletedAsync(employee.Id);
+        await LoadEmployees();
+    }
+
+    private async Task RestoreEmployeeAction(EmployeeDTO employee)
+    {
+        var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_ConfirmRestore($"Are you sure you want to restore '{employee.UserName}'?"));
+        if (confirm?.Canceled == true) return;
+
+        // Call the restore API
+        await EmployeeService.RestoreAsync(employee.Id);
+        await LoadEmployees();
+    }
+
+    private async Task ActivateEmployeeAction(EmployeeDTO employee)
+    {
+        var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_ConfirmRestore($"Are you sure you want to activate '{employee.UserName}'?"));
+        if (confirm?.Canceled == true) return;
+
+        // Call the activate API (we can reuse the restore API or create a new one)
+        await EmployeeService.RestoreAsync(employee.Id);
+        await LoadEmployees();
+    }
+
+
+    private void OnShowDeletedChanged(bool value)
+    {
+        showDeleted = value;
+        // Filter existing data without calling API
+        FilterEmployees();
+    }
+
+    private void FilterEmployees()
+    {
+        if (allEmployees != null)
+        {
+            employees = allEmployees.Where(x => showDeleted ? x.DeletedDate.HasValue || x.IsActive == false : !x.DeletedDate.HasValue && x.IsActive != false).ToList();
+            StateHasChanged();
+        }
+    }
+}

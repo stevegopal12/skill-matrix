@@ -1,0 +1,215 @@
+@using SkillMapping.Client.Components.Page
+@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Client.Components.Popup
+
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Shared.DTOs.MasterData
+
+@page "/quests"
+@inject IQuestService questService
+@inherits PageBase
+
+<div class="quest__view">
+
+        <MudGrid>
+            <MudItem xs="12" md="12">
+                <MudDataGrid @ref="dataGrid"
+                             T="QuestDTO"
+                             ServerData="LoadServerData"
+                             Filterable="false"
+                             Class="mud-custom-data-table">
+
+                    <ToolBarContent>
+                        <MudText Typo="Typo.h6">Quest Information</MudText>
+                        <MudSpacer />
+                        <div class="d-flex align-center mr-4">
+                            <MudText Class="mr-2">Show Deleted:</MudText>
+                            <MudSwitch T="bool" Value="showDeleted"
+                                       Color="Color.Warning"
+                                       ValueChanged="OnShowDeletedChanged" />
+                        </div>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                                   ButtonType="ButtonType.Submit"
+                                   OnClick="AddQuest"
+                                   Class="ml-3 text-transform-none">
+                            Add New
+                        </MudButton>
+                    </ToolBarContent>
+
+                    <Columns>
+                        <PropertyColumn Property="x => x.BadgeName" Title="Badge" Sortable="true" />
+                        <PropertyColumn Property="x => x.SkillName" Title="Skill" Sortable="true" />
+                        <PropertyColumn Property="x => x.SkillLevelName" Title="Skill Level" Sortable="true" />
+                        <TemplateColumn Title="Status" Sortable="false">
+                            <CellTemplate>
+                                @if (context.Item.IsDeleted == true)
+                                {
+                                    <MudChip T="string" Color="Color.Warning" Size="Size.Small">
+                                        Inactive
+                                    </MudChip>
+                                }
+                                else
+                                {
+                                    <MudChip T="string" Color="Color.Success" Size="Size.Small">
+                                        Active
+                                    </MudChip>
+                                }
+                            </CellTemplate>
+                        </TemplateColumn>
+                        <TemplateColumn Title="Actions" Sortable="false">
+                            <CellTemplate>
+                                @if (context.Item.IsDeleted == true)
+                                {
+                                    <MudIconButton OnClick="@(() => RestoreQuestAction(context.Item))"
+                                                   Icon="@Icons.Material.Outlined.Undo"
+                                                   Variant="Variant.Text"
+                                                   Color="Color.Primary" />
+                                }
+                                else
+                                {
+                                    <MudIconButton OnClick="@(() => EditQuestAction(context.Item))"
+                                                   Icon="@Icons.Material.Outlined.Edit"
+                                                   Variant="Variant.Text"
+                                                   Color="Color.Dark" />
+                                    <MudIconButton OnClick="@(() => DeleteQuestAction(context.Item))"
+                                                   Icon="@Icons.Material.Outlined.Delete"
+                                                   Variant="Variant.Text"
+                                                   Color="Color.Error" />
+                                }
+                            </CellTemplate>
+                        </TemplateColumn>
+                    </Columns>
+
+                    <PagerContent>
+                        <MudDataGridPager T="QuestDTO" PageSizeOptions="new int[] {1, 5, 10, 20 }" />
+                    </PagerContent>
+                </MudDataGrid>
+            </MudItem>
+        </MudGrid>
+    
+</div>
+
+@code {
+    // State
+    bool isLoading = true;
+    bool showDeleted = false;
+
+    // Model
+    private QuestDTO selectedQuest = null;
+
+    // DataGrid reference
+    MudDataGrid<QuestDTO> dataGrid;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // No need to load data here, it will be loaded by LoadServerData
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task<GridData<QuestDTO>> LoadServerData(GridState<QuestDTO> state)
+    {
+        try
+        {
+            var response = await questService.GetAllPagingAsync(state.Page + 1, state.PageSize, null, showDeleted);
+
+            if (response?.Items != null)
+            {
+                // Map navigation properties
+                foreach (var item in response.Items)
+                {
+                    item.BadgeName = item.Badge?.Name ?? "";
+                    item.SkillName = item.Skill?.SkillName ?? "";
+                    item.SkillLevelName = item.SkillLevel?.DisplayValue ?? "";
+                }
+
+                return new GridData<QuestDTO>
+                {
+                    Items = response.Items,
+                    TotalItems = response.TotalItems
+                };
+            }
+
+            return new GridData<QuestDTO>
+            {
+                Items = new List<QuestDTO>(),
+                TotalItems = 0
+            };
+        }
+        catch (Exception ex)
+        {
+            // Log error if needed
+            return new GridData<QuestDTO>
+            {
+                Items = new List<QuestDTO>(),
+                TotalItems = 0
+            };
+        }
+    }
+
+    private async Task AddQuest()
+    {
+        var options = new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false };
+        var parameters = new DialogParameters<QuestEdit>
+        {
+            { x => x.action, "Add" }
+        };
+        var dialog = await DialogService.ShowAsync<QuestEdit>("Add Quest", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            await dataGrid.ReloadServerData();
+        }
+    }
+
+    private async Task EditQuestAction(QuestDTO quest)
+    {
+        selectedQuest = quest;
+        if (selectedQuest == null) return;
+
+        var options = new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false };
+        var parameters = new DialogParameters<QuestEdit>
+        {
+            { x => x.action, "Edit" },
+            { x => x.Input, selectedQuest }
+        };
+        var dialog = await DialogService.ShowAsync<QuestEdit>("Edit Quest", parameters, options);
+        var result = await dialog.Result;
+
+        await dataGrid.ReloadServerData();
+    }
+
+    private async Task DeleteQuestAction(QuestDTO quest)
+    {
+        var questDescription = $"{quest.BadgeName} - {quest.SkillName} ({quest.SkillLevelName})";
+        var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_ConfirmDelete($"Are you sure you want to delete quest '{questDescription}'?"));
+        if (confirm?.Canceled == true) return;
+
+        await questService.DeleteExceptIsDeletedAsync(quest.Id);
+        await dataGrid.ReloadServerData();
+    }
+
+    private async Task RestoreQuestAction(QuestDTO quest)
+    {
+        var questDescription = $"{quest.BadgeName} - {quest.SkillName} ({quest.SkillLevelName})";
+        var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_ConfirmRestore($"Are you sure you want to restore quest '{questDescription}'?"));
+        if (confirm?.Canceled == true) return;
+
+        await questService.RestoreAsync(quest.Id);
+        await dataGrid.ReloadServerData();
+    }
+
+    private async Task OnShowDeletedChanged(bool value)
+    {
+        showDeleted = value;
+        await dataGrid.ReloadServerData();
+    }
+}

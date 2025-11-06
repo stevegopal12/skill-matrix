@@ -1,0 +1,9 @@
+@using SkillMapping.Client.Components.Shared
+
+<SearchInput SearchLabel="Search" OnSearch="OnSearch" />
+
+@code {
+    // Event callback for when search is performed
+    [Parameter]
+    public EventCallback<string> OnSearch { get; set; }
+}

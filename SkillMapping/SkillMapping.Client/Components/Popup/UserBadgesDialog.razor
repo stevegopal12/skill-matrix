@@ -1,0 +1,109 @@
+@using SkillMapping.Shared.DTOs.MasterData
+@using SkillMapping.Shared.DTOs.Employees
+@using MudBlazor
+@inject IDialogService DialogService
+
+<link rel="stylesheet" href="/styles/user-badges-dialog.scss" />
+
+<MudDialog MaxWidth="MaxWidth.Large">
+    <DialogContent>
+        <div class="user-badges-dialog__container">
+            <div class="vessel-title-dialog">
+                <div class="dialog-title">
+                    @UserProfile?.UserName
+                </div>
+
+                <MudIconButton Icon="@Icons.Material.Outlined.Close" 
+                              OnClick="Close" 
+                              Class="mud-button-close" />
+            </div>
+            
+            <!-- User Info -->
+            <div class="mb-2">
+                <MudGrid>
+                    <MudItem xs="12" md="8">
+                        <MudText Typo="Typo.body2" Class="text-grey mb-1">@UserProfile?.Email</MudText>
+                        <MudText Typo="Typo.body2" Class="text-grey">@UserProfile?.JobTitle - @UserProfile?.DepartmentName</MudText>
+                    </MudItem>
+                    <MudItem xs="12" md="4">
+                        <div class="d-flex flex-column align-end">
+                            <MudChip T="int" Color="Color.Success" Size="Size.Small" Class="mb-1">
+                                @UserRank?.TotalPoint pts
+                            </MudChip>
+                            <MudChip T="int" Color="Color.Primary" Size="Size.Small" Class="mb-1">
+                                @UserRank?.TotalBadgePassed badges
+                            </MudChip>
+                            <MudChip T="int" Color="Color.Info" Size="Size.Small">
+                                Rank #@UserRank?.CurrentRank
+                            </MudChip>
+                        </div>
+                    </MudItem>
+                </MudGrid>
+            </div>
+
+            <!-- Badges Content -->
+            <div class="user-badges-dialog__content">
+                <MudText Typo="Typo.h6" Class="mb-4">Active Challenges & Quests</MudText>
+                
+                @if (UserBadges?.Any() == true)
+                {
+                    <MudGrid>
+                        @foreach (var badge in UserBadges)
+                        {
+                            <MudItem xs="12">
+                                <MudCard Class="mb-2" Style="height: 100%;">
+                                    <MudCardContent Class="pa-3">
+                                        <div class="d-flex justify-space-between align-center mb-1">
+                                            <MudText Typo="Typo.h6" Class="mb-0">@badge.BadgeName</MudText>
+                                            @if (badge.IsCompleted)
+                                            {
+                                                <MudChip T="string" Color="Color.Success" Size="Size.Small" Icon="@Icons.Material.Filled.Star">
+                                                    Completed
+                                                </MudChip>
+                                            }
+                                        </div>
+                                        
+                                        <div class="mb-2">
+                                            <MudProgressLinear Color="Color.Primary" 
+                                                              Value="@badge.CompletionPercentage" 
+                                                              Class="mb-1" />
+                                            <div class="d-flex justify-space-between align-center">
+                                                <MudChip T="string" Color="Color.Primary" Size="Size.Small">@badge.BadgePoint pts</MudChip>
+                                                <MudText Typo="Typo.caption">@badge.CompletionPercentage% Complete</MudText>
+                                            </div>
+                                        </div>
+                                    </MudCardContent>
+                                </MudCard>
+                            </MudItem>
+                        }
+                    </MudGrid>
+                }
+                else
+                {
+                    <MudPaper Class="pa-4 text-center">
+                        <MudIcon Icon="@Icons.Material.Filled.EmojiEvents" Size="Size.Large" Class="mb-2" Color="Color.Primary" />
+                        <MudText Typo="Typo.body1" Class="text-grey">
+                            @UserProfile?.UserName hasn't enrolled in any badges yet.
+                        </MudText>
+                    </MudPaper>
+                }
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] 
+    IMudDialogInstance MudDialog { get; set; } = default!;
+    
+    [Parameter] 
+    public EmployeeDTO? UserProfile { get; set; }
+    
+    [Parameter] 
+    public List<UserBadgeDTO>? UserBadges { get; set; }
+    
+    [Parameter] 
+    public RankDTO? UserRank { get; set; }
+
+    private void Close() => MudDialog.Close();
+}

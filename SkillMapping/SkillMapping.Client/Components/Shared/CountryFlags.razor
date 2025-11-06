@@ -1,0 +1,16 @@
+﻿@using SkillMapping.Shared.DTOs
+@using SkillMapping.Shared.Utilities
+
+<select id="selectCountry" class="w-10">
+    @foreach (var country in Countries)
+    {
+        <option value="@country.Code" data-flag="@country.Flag">
+            @country.Name
+        </option>
+    }
+</select>
+
+@code {
+    private List<Country> Countries = CountryConstants.Countries;
+
+}

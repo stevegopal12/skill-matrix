@@ -1,0 +1,207 @@
+﻿@using SkillMapping.Client.Components.Page
+@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Client.Components.Popup
+
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Shared.DTOs.MasterData
+
+@page "/badges"
+@inject IBadgeService badgeService
+@inherits PageBase
+
+
+
+    <div class="badge__view">
+        <MudDataGrid Items="badges" 
+                     Filterable="true" 
+                     FilterMode="@_filterMode" 
+                     FilterCaseSensitivity="@_caseSensitivity"
+                     Dense="true" 
+                     Hover="true" 
+                     Bordered="false" 
+                     @bind-SelectedItem="selectedBadge" 
+                     Class="mud-custom-data-table">
+            <ToolBarContent>
+                <MudText Typo="Typo.h6">Badges Information</MudText>
+                <MudSpacer />
+                <div class="d-flex align-center mr-4">
+                    <MudText Class="mr-2">Show Deleted:</MudText>
+                    <MudSwitch T="bool" Value="showDeleted"
+                               Color="Color.Warning"
+                               ValueChanged="OnShowDeletedChanged" />
+                </div>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           ButtonType="ButtonType.Submit"
+                           OnClick="AddBadge"
+                           Class="ml-3 text-transform-none">
+                    Add New
+                </MudButton>
+            </ToolBarContent>
+
+            <Columns>
+                <PropertyColumn Property="x => x.Name" Title="Name" />
+                <PropertyColumn Property="x => x.Description" Title="Description" />
+                <PropertyColumn Property="x => x.Point" Title="Point" />
+                <TemplateColumn Title="Image" Filterable="false">
+                    <CellTemplate>
+                        @if (!string.IsNullOrEmpty(context.Item.ImgPath))
+                        {
+                            <img src="@GetPublicUrl(context.Item.ImgPath)" alt="@context.Item.Name" width="40" height="40" style="object-fit:cover;border-radius:4px;" />
+                        }
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Title="Status" Filterable="false">
+                    <CellTemplate>
+                        @if (context.Item.IsDeleted == true)
+                        {
+                            <MudChip T="string" Color="Color.Warning" Size="Size.Small">
+                                Inactive
+                            </MudChip>
+                        }
+                        else
+                        {
+                            <MudChip T="string" Color="Color.Success" Size="Size.Small">
+                                Active
+                            </MudChip>
+                        }
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Title="Actions" Filterable="false" Sortable="false">
+                    <CellTemplate>
+                        @if (context.Item.IsDeleted == true)
+                        {
+                            <MudIconButton OnClick="@(() => RestoreBadgeAction(context.Item))" Icon="@Icons.Material.Outlined.Undo" Variant="Variant.Text" Color="Color.Primary" />
+                        }
+                        else
+                        {
+                            <MudIconButton OnClick="@(() => EditBadgeAction(context.Item))" Icon="@Icons.Material.Outlined.Edit" Variant="Variant.Text" Color="Color.Dark" />
+                            <MudIconButton OnClick="@(() => DeleteBadgeAction(context.Item))" Icon="@Icons.Material.Outlined.Delete" Variant="Variant.Text" Color="Color.Error" />
+                        }
+                    </CellTemplate>
+                </TemplateColumn>
+            </Columns>
+
+            <PagerContent>
+                <MudDataGridPager T="BadgeDTO" />
+            </PagerContent>
+        </MudDataGrid>
+    </div>
+
+
+@code {
+    // List data
+    private IEnumerable<BadgeDTO> badges;
+    private IEnumerable<BadgeDTO> allBadges;
+
+    // State
+    bool isLoading = true;
+    bool showDeleted = false;
+
+    // Model
+    private BadgeDTO selectedBadge = null;
+
+    // MudDataGrid filter properties
+    private DataGridFilterMode _filterMode = DataGridFilterMode.Simple;
+    private DataGridFilterCaseSensitivity _caseSensitivity = DataGridFilterCaseSensitivity.Default;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadBadges();
+    }
+
+
+    private async Task LoadBadges()
+    {
+        try
+        {
+            // Load ALL badges (both deleted and non-deleted) using GetAllPagingAsync
+            var response = await badgeService.GetAllPagingAsync(1, int.MaxValue);
+            if (response?.Items != null)
+            {
+                allBadges = response.Items;
+                
+                // Filter based on showDeleted flag at client side
+                FilterBadges();
+            }
+            else
+            {
+                badges = new List<BadgeDTO>();
+                allBadges = new List<BadgeDTO>();
+            }
+        }
+        catch
+        {
+            badges = new List<BadgeDTO>();
+            allBadges = new List<BadgeDTO>();
+        }
+    }
+
+    private async Task AddBadge()
+    {
+        var options = new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false };
+        var parameters = new DialogParameters<BadgeEdit>
+        {
+            { x => x.action, "Add" }
+        };
+        var dialog = await DialogService.ShowAsync<BadgeEdit>("Add Badge", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            await LoadBadges();
+        }
+    }
+
+    private async Task EditBadgeAction(BadgeDTO badge)
+    {
+        selectedBadge = badge;
+        if (selectedBadge == null) return;
+
+        var options = new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false };
+        var parameters = new DialogParameters<BadgeEdit>
+        {
+            { x => x.action, "Edit" },
+            { x => x.Input, selectedBadge }
+        };
+        var dialog = await DialogService.ShowAsync<BadgeEdit>("Edit Badge", parameters, options);
+        var result = await dialog.Result;
+
+        await LoadBadges();
+    }
+
+    private async Task DeleteBadgeAction(BadgeDTO badge)
+    {
+        var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_ConfirmDelete($"Are you sure you want to delete '{badge.Name}'?"));
+        if (confirm?.Canceled == true) return;
+
+        await badgeService.DeleteExceptIsDeletedAsync(badge.Id);
+        await LoadBadges();
+    }
+
+    private async Task RestoreBadgeAction(BadgeDTO badge)
+    {
+        var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_ConfirmRestore($"Are you sure you want to restore '{badge.Name}'?"));
+        if (confirm?.Canceled == true) return;
+
+        await badgeService.RestoreAsync(badge.Id);
+        await LoadBadges();
+    }
+
+    private void OnShowDeletedChanged(bool value)
+    {
+        showDeleted = value;
+        // Filter existing data without calling API
+        FilterBadges();
+    }
+
+    private void FilterBadges()
+    {
+        if (allBadges != null)
+        {
+            // When showDeleted is false, show only non-deleted items (IsDeleted == false or null)
+            // When showDeleted is true, show only deleted items (IsDeleted == true)
+            badges = showDeleted ? allBadges.Where(x => x.IsDeleted == true).ToList() : allBadges.Where(x => x.IsDeleted != true).ToList();
+            StateHasChanged();
+        }
+    }
+}

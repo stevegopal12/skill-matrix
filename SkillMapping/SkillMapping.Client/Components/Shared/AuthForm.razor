@@ -1,0 +1,216 @@
+@using MudBlazor
+@using Microsoft.AspNetCore.Components.Forms
+
+<div class="login-page">
+    <!-- Background Image Container -->
+    <div class="background-container"></div>
+    
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Welcome Section -->
+        <div class="welcome-section">
+            <div class="welcome-content">
+                <MudText Typo="Typo.h2" Class="welcome-title">
+                    @WelcomeTitle
+                </MudText>
+                <MudText Typo="Typo.body1" Class="welcome-description">
+                    @WelcomeDescription
+                </MudText>
+                
+                <!-- Social Media Icons -->
+                <div class="social-icons">
+                    <MudIconButton Icon="@Icons.Custom.Brands.Facebook" Class="social-icon" />
+                    <MudIconButton Icon="@Icons.Custom.Brands.Twitter" Class="social-icon" />
+                    <MudIconButton Icon="@Icons.Custom.Brands.Instagram" Class="social-icon" />
+                    <MudIconButton Icon="@Icons.Custom.Brands.YouTube" Class="social-icon" />
+                </div>
+            </div>
+        </div>
+
+        <!-- Auth Form Section -->
+        <div class="form-section">
+            <div class="form-container">
+                <MudText Typo="Typo.h3" Class="form-title">
+                    @FormTitle
+                </MudText>
+
+                <MudForm @ref="form" @bind-IsValid="@isFormValid" @bind-Errors="@errors">
+                    @if (IsRegister)
+                    {
+                        <!-- First Name and Last Name in one row -->
+                        <div class="form-row">
+                            <div class="form-group form-group-half">
+                                <label class="form-label">First Name</label>
+                                <MudTextField @bind-Value="firstName"
+                                              Variant="Variant.Outlined"
+                                              Placeholder="First name"
+                                              Class="w-100"
+                                              Required="true"
+                                              RequiredError="First name is required" />
+                            </div>
+
+                            <div class="form-group form-group-half">
+                                <label class="form-label">Last Name</label>
+                                <MudTextField @bind-Value="lastName"
+                                              Variant="Variant.Outlined"
+                                              Placeholder="Last name"
+                                              Class="w-100"
+                                              Required="true"
+                                              RequiredError="Last name is required" />
+                            </div>
+                        </div>
+
+                        <!-- User Name -->
+                        <div class="form-group">
+                            <label class="form-label">User Name</label>
+                            <MudTextField @bind-Value="userName"
+                                          Variant="Variant.Outlined"
+                                          Placeholder="Enter your username"
+                                          Class="w-100"
+                                          Required="true"
+                                          RequiredError="Username is required" />
+                        </div>
+                    }
+
+                    <!-- Email -->
+                    <div class="form-group">
+                        <label class="form-label">Email Address</label>
+                        <MudTextField @bind-Value="email"
+                                      Variant="Variant.Outlined"
+                                      Placeholder="Enter your email"
+                                      Class="w-100"
+                                      Required="true"
+                                      RequiredError="Email is required" />
+                    </div>
+
+                    <!-- Password -->
+                    <div class="form-group">
+                        <label class="form-label">Password</label>
+                        <MudTextField @bind-Value="password"
+                                      Variant="Variant.Outlined"
+                                      InputType="InputType.Password"
+                                      Placeholder="Enter your password"
+                                      Class="w-100"
+                                      Required="true"
+                                      RequiredError="Password is required" />
+                    </div>
+
+                    @if (IsRegister)
+                    {
+                        <!-- Confirm Password -->
+                        <div class="form-group">
+                            <label class="form-label">Confirm Password</label>
+                            <MudTextField @bind-Value="confirmPassword"
+                                          Variant="Variant.Outlined"
+                                          InputType="InputType.Password"
+                                          Placeholder="Confirm your password"
+                                          Class="w-100"
+                                          Required="true"
+                                          RequiredError="Please confirm your password" />
+                        </div>
+                    }
+
+                    @if (!IsRegister)
+                    {
+                        <!-- Remember Me (only for login) -->
+                        <div class="remember-me">
+                            <MudCheckBox T="bool" @bind-Checked="rememberMe" Label="Remember Me" />
+                        </div>
+                    }
+
+                    <MudButton Variant="Variant.Filled"
+                              Color="Color.Primary"
+                              Class="signin-button"
+                              OnClick="HandleSubmit"
+                              Disabled="@(!isFormValid)">
+                        @SubmitButtonText
+                    </MudButton>
+                </MudForm>
+
+                @if (!IsRegister)
+                {
+                    <div class="form-links">
+                        <MudLink Href="#" Class="forgot-password">Lost your password?</MudLink>
+                    </div>
+                }
+
+                <MudText Typo="Typo.caption" Class="terms-text">
+                    @TermsText
+                </MudText>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public bool IsRegister { get; set; } = false;
+    [Parameter] public string WelcomeTitle { get; set; } = "Welcome Back";
+    [Parameter] public string WelcomeDescription { get; set; } = "It is a long established fact that a reader will be distracted by the readable content of a page when looking at its layout.";
+    [Parameter] public string FormTitle { get; set; } = "Sign in";
+    [Parameter] public string SubmitButtonText { get; set; } = "Sign in now";
+    [Parameter] public string TermsText { get; set; } = "By clicking on \"Sign in now\" you agree to Terms of Service | Privacy Policy";
+    [Parameter] public EventCallback<AuthFormData> OnSubmit { get; set; }
+
+    private MudForm form = new();
+    private bool isFormValid;
+    private string[] errors = { };
+    
+    // Common fields
+    private string email = "";
+    private string password = "";
+    private bool rememberMe = false;
+    
+    // Register only fields
+    private string firstName = "";
+    private string lastName = "";
+    private string userName = "";
+    private string confirmPassword = "";
+
+    protected override void OnParametersSet()
+    {
+        if (IsRegister)
+        {
+            WelcomeTitle = "Join Us Today";
+            WelcomeDescription = "Create your account and start your journey with us. Join thousands of users who trust our platform.";
+            FormTitle = "Create Account";
+            SubmitButtonText = "Sign up now";
+            TermsText = "By clicking on \"Sign up now\" you agree to Terms of Service | Privacy Policy";
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        if (!isFormValid) return;
+
+        // Validate password confirmation for register
+        if (IsRegister && password != confirmPassword)
+        {
+            // You can add error handling here
+            return;
+        }
+
+        var authData = new AuthFormData
+        {
+            IsRegister = IsRegister,
+            Email = email,
+            Password = password,
+            RememberMe = rememberMe,
+            FirstName = firstName,
+            LastName = lastName,
+            UserName = userName
+        };
+
+        await OnSubmit.InvokeAsync(authData);
+    }
+
+    public class AuthFormData
+    {
+        public bool IsRegister { get; set; }
+        public string Email { get; set; } = "";
+        public string Password { get; set; } = "";
+        public bool RememberMe { get; set; }
+        public string FirstName { get; set; } = "";
+        public string LastName { get; set; } = "";
+        public string UserName { get; set; } = "";
+    }
+}

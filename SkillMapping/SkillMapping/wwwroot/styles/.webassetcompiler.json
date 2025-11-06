@@ -1,0 +1,14 @@
+{
+	"compileOnSave": true,
+	"exportFormats": [
+		{
+			"format": "compressed",
+			"sourceMap": true
+		}
+	],
+	"targetFolders": [
+		{
+			"input": ""
+		}
+	]
+}

@@ -1,0 +1,126 @@
+@using SkillMapping.Shared.DTOs.UserSkill
+@using SkillMapping.Shared.Enums
+@using SkillMapping.Client.Services.UserSkill
+@using MudBlazor
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components
+@inject ISnackbar Snackbar
+@inject IUserSkillService UserSkillService
+
+<MudDialog ContentStyle="box-sizing: border-box; min-width: 500px;" class="mud-dialog-width-md">
+    <DialogContent>
+        <div class="vessel-title-dialog">
+            <div class="dialog-title">
+                Reject Skill Request
+            </div>
+
+            <MudIconButton Icon="@Icons.Material.Outlined.Close" OnClick="@HandleCancel"
+                           Class="mud-button-close">
+            </MudIconButton>
+        </div>
+
+        <div class="mt-4">
+            <MudText Typo="Typo.body1" Class="mb-3">
+                Rejecting skill request for <strong>@SkillRequest?.UserName</strong>
+            </MudText>
+            
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+                Skill: @SkillRequest?.SkillName - @SkillRequest?.SkillLevelName
+            </MudText>
+
+            <EditForm EditContext="@editContext" OnValidSubmit="HandleSubmit">
+                <DataAnnotationsValidator />
+
+                <MudTextField @bind-Value="rejectionReason" 
+                             Label="Rejection Reason" 
+                             Variant="Variant.Outlined"
+                             Lines="3"
+                             Required="true"
+                             RequiredError="Rejection reason is required"
+                             Class="mb-4" />
+
+                <div class="d-flex justify-right gap-2 mt-4">
+                    <MudButton OnClick="HandleCancel" Variant="Variant.Text" Color="Color.Secondary">
+                        Cancel
+                    </MudButton>
+                    <MudButton ButtonType="ButtonType.Submit" 
+                               Variant="Variant.Filled" 
+                               Color="Color.Error"
+                               Disabled="isLoading">
+                        @if (isLoading)
+                        {
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                        }
+                        Reject Request
+                    </MudButton>
+                </div>
+            </EditForm>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = default!;
+    
+    [Parameter] public UserSkillDTO SkillRequest { get; set; } = null!;
+
+    private EditContext editContext;
+    private bool isLoading = false;
+    private string rejectionReason = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        editContext = new EditContext(this);
+    }
+
+    private async Task HandleSubmit(EditContext editContext)
+    {
+        if (!editContext.Validate())
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(rejectionReason))
+        {
+            Snackbar.Add("Please provide a rejection reason.", Severity.Warning);
+            return;
+        }
+
+        try
+        {
+            isLoading = true;
+
+            var rejectRequest = new ApproveRejectUserSkillDTO
+            {
+                UserSkillId = SkillRequest.Id,
+                Status = RequestStatus.Rejected,
+                RejectionReason = rejectionReason.Trim()
+            };
+
+            var response = await UserSkillService.ApproveRejectAsync(rejectRequest);
+
+            if (response?.StatusCode == 200)
+            {
+                Snackbar.Add("Skill request rejected successfully!", Severity.Success);
+                MudDialog?.Close(DialogResult.Ok(true));
+            }
+            else
+            {
+                Snackbar.Add($"Error rejecting request: {response?.Message}", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void HandleCancel()
+    {
+        MudDialog?.Cancel();
+    }
+}

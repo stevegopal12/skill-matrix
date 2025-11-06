@@ -1,0 +1,204 @@
+@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Client.Components.Popup
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Shared.DTOs.MasterData
+
+@page "/master-data"
+@inject IMasterDataService aGMasterDataService
+@inject MasterDataStateService MasterDataState
+@inherits PageBase
+
+    <div class="aGMasterData__view">
+        <MudDataGrid Items="MasterDatas" 
+                     Filterable="true" 
+                     FilterMode="@_filterMode" 
+                     FilterCaseSensitivity="@_caseSensitivity"
+                     Dense="true" 
+                     Hover="true" 
+                     Bordered="false" 
+                     @bind-SelectedItem="selectedMasterData" 
+                     Class="mud-custom-data-table">
+            <ToolBarContent>
+                <MudText Typo="Typo.h6">MasterData Information</MudText>
+                <MudSpacer />
+                <div class="d-flex align-center mr-4">
+                    <MudText Class="mr-2">Show Deleted:</MudText>
+                    <MudSwitch T="bool" Value="showDeleted" 
+                               Color="Color.Warning" 
+                               ValueChanged="OnShowDeletedChanged" />
+                </div>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" ButtonType="ButtonType.Submit" OnClick="AddMasterData" Class="ml-3 text-transform-none">
+                    Add New
+                </MudButton>
+            </ToolBarContent>
+
+            <Columns>
+                <PropertyColumn Property="x => x.TypeEnum" Title="Type" />
+                <PropertyColumn Property="x => x.DisplayValue" Title="Name" />
+                <TemplateColumn Title="Status" Filterable="false">
+                    <CellTemplate>
+                        @if (context.Item.IsDeleted == true || context.Item.IsActive == false)
+                        {
+                            <MudChip T="string" Color="Color.Warning" Size="Size.Small">
+                                Inactive
+                            </MudChip>
+                        }
+                        else
+                        {
+                            <MudChip T="string" Color="Color.Success" Size="Size.Small">
+                                Active
+                            </MudChip>
+                        }
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Title="Actions" Filterable="false" Sortable="false">
+                    <CellTemplate>
+                        @if (context.Item.IsDeleted == true || context.Item.IsActive == false)
+                        {
+                            <MudIconButton OnClick="@(() => RestoreMasterDataAction(context.Item))" Icon="@Icons.Material.Outlined.Undo" Variant="Variant.Text" Color="Color.Primary">Restore</MudIconButton>
+                        }
+                        else
+                        {
+                            <MudIconButton OnClick="@(() => EditMasterDataAction(context.Item))" Icon="@Icons.Material.Outlined.Edit" Variant="Variant.Text" Color="Color.Dark">Edit</MudIconButton>
+                            <MudIconButton OnClick="@(() => DeleteMasterDataAction(context.Item))" Icon="@Icons.Material.Outlined.Delete" Variant="Variant.Text" Color="Color.Error">Delete</MudIconButton>
+                        }
+                    </CellTemplate>
+                </TemplateColumn>
+            </Columns>
+
+            <PagerContent>
+                <MudDataGridPager T="MasterDataDTO" />
+            </PagerContent>
+        </MudDataGrid>
+    </div>
+
+
+@code {
+    // List data
+    private IEnumerable<MasterDataDTO> MasterDatas;
+    private IEnumerable<MasterDataDTO> allMasterDatas;
+
+    // State
+    bool isLoading = true;
+    bool showDeleted = false;
+    
+    // Model
+    private MasterDataDTO selectedMasterData = null;
+    private MasterDataDTO MasterDataModel = new MasterDataDTO();
+
+    // MudDataGrid filter properties
+    private DataGridFilterMode _filterMode = DataGridFilterMode.Simple;
+    private DataGridFilterCaseSensitivity _caseSensitivity = DataGridFilterCaseSensitivity.Default;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadMasterDatas();
+    }
+    
+
+    
+    private async Task LoadMasterDatas()
+    {
+        try
+        {
+            // Load ALL MasterData (both deleted and non-deleted) using GetAllPagingAsync
+            var response = await aGMasterDataService.GetAllPagingAsync(1, int.MaxValue);
+            if (response?.Items != null)
+            {
+                allMasterDatas = response.Items;
+                
+                // Filter based on showDeleted flag at client side
+                MasterDatas = allMasterDatas.Where(x => x.IsDeleted == showDeleted).ToList();
+            }
+            else
+            {
+                MasterDatas = new List<MasterDataDTO>();
+                allMasterDatas = new List<MasterDataDTO>();
+            }
+        }
+        catch
+        {
+            MasterDatas = new List<MasterDataDTO>();
+            allMasterDatas = new List<MasterDataDTO>();
+        }
+    }
+
+    private async Task AddMasterData()
+    {
+        var options = new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false };
+        var parameters = new DialogParameters<MasterDataEdit>
+        {
+            { x => x.action, "Add" }
+        };
+        var dialog = await DialogService.ShowAsync<MasterDataEdit>("Add MasterData Dialog", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            await LoadMasterDatas();
+        }
+    }
+
+    private async Task EditMasterDataAction(MasterDataDTO aGMasterData)
+    {
+        selectedMasterData = aGMasterData;
+        if (selectedMasterData == null) return;
+
+        var options = new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false };
+        var parameters = new DialogParameters<MasterDataEdit>
+        {
+            { x => x.action, "Edit" },
+            { x => x.Input, selectedMasterData }
+        };
+        var dialog = await DialogService.ShowAsync<MasterDataEdit>("Edit MasterData Dialog", parameters, options);
+        var result = await dialog.Result;
+
+
+        await LoadMasterDatas();
+        
+    }
+
+    private async Task DeleteMasterDataAction(MasterDataDTO aGMasterData)
+    {
+        var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_ConfirmDelete($"Are you sure you want to delete '{aGMasterData.DisplayValue}'?"));
+        if (confirm?.Canceled == true) return;
+        
+        await aGMasterDataService.DeleteExceptIsDeletedAsync(aGMasterData.Id);
+        await LoadMasterDatas();
+    }
+
+    private async Task RestoreMasterDataAction(MasterDataDTO aGMasterData)
+    {
+        var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_ConfirmRestore($"Are you sure you want to restore '{aGMasterData.DisplayValue}'?"));
+        if (confirm?.Canceled == true) return;
+        
+        // Set IsDeleted to false to restore the record
+        aGMasterData.IsDeleted = false;
+        await aGMasterDataService.UpdateAsync(aGMasterData, aGMasterData.Id);
+        await LoadMasterDatas();
+    }
+
+    private void OnShowDeletedChanged(bool value)
+    {
+        showDeleted = value;
+        // Filter existing data without calling API
+        FilterMasterDatas();
+    }
+
+    private void ToggleShowDeleted()
+    {
+        showDeleted = !showDeleted;
+        // Filter existing data without calling API
+        FilterMasterDatas();
+    }
+
+    private void FilterMasterDatas()
+    {
+        if (allMasterDatas != null)
+        {
+            MasterDatas = allMasterDatas.Where(x => x.IsDeleted == showDeleted).ToList();
+            StateHasChanged();
+        }
+    }
+}

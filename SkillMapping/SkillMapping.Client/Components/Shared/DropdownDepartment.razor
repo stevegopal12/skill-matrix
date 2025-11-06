@@ -1,0 +1,85 @@
+﻿@using SkillMapping.Client.Pages
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.Services.UserSetting
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Shared.DTOs.MasterData
+@using SkillMapping.Shared.Enums
+
+@inject DepartmentStateService DepartmentState
+@inject IMasterDataService _aGMasterDataService
+@inherits PageBase
+
+<div class="dropdown-wrapper" style="width: 100%;">
+    <select id="js-select2-department" @bind="@DepartmentState.Id" data-value="@DepartmentState.Id">
+        <option value="@Guid.Empty">All Departments</option> @* All option *@
+        @if (departmentDTOs != null)
+        {
+            @foreach (var dpm in departmentDTOs)
+            {
+                <option value="@dpm.Id" selected="@(DepartmentState.Id.Equals(dpm.Id) ? "selected" : null)">
+                    @dpm.DisplayValue
+                </option>
+            }
+        }
+    </select>
+</div>
+
+<link rel="stylesheet" href="/vendors/select2/select2.css" />
+<script src="/vendors/select2/select2.min.js"></script>
+<script src="/js/select2-input.js"></script>
+
+@code {
+    private IEnumerable<MasterDataDTO>? departmentDTOs;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var allMasterData = await _aGMasterDataService.GetAllByTypeAsync((int)MasterDataType.Department);
+        if (allMasterData != null)
+        {
+            departmentDTOs = allMasterData;
+        }
+        // Set default value to "All Departments" (empty Guid)
+        if (DepartmentState.Id == Guid.Empty)
+            DepartmentState.Id = Guid.Empty;
+
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // var dotNetReference = DotNetObjectReference.Create(this);
+            // await JSRuntime.InvokeVoidAsync("initDotNetObject", dotNetReference);
+            var dotNetReference = DotNetObjectReference.Create(this);
+            await JSRuntime.InvokeVoidAsync("initDotNetObjectWithKey", "department", dotNetReference);
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+    [JSInvokable("UpdateSelectedDepartment")]
+    public async void UpdateSelectedDepartment(string value)
+    {
+        if (!string.IsNullOrEmpty(value))
+        {
+            if (Guid.TryParse(value, out Guid departmentId))
+            {
+                Console.WriteLine("Department ID: " + departmentId);
+                DepartmentState.Id = departmentId;
+                StateHasChanged();
+            }
+            else
+            {
+                Console.WriteLine("Invalid Department ID format.");
+            }
+        }
+        else
+        {
+            Console.WriteLine("All Departments");
+            // Handle "All" selection - set to empty Guid
+            DepartmentState.Id = Guid.Empty;
+            StateHasChanged();
+        }
+    }
+}

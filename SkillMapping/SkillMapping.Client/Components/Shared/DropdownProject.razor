@@ -1,0 +1,101 @@
+﻿@using SkillMapping.Client.Pages
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.Services.UserSetting
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Shared.DTOs.MasterData
+
+@inject IProjectService _projectService
+@inject IUserSettingService _userSettingService
+@inject ProjectStateService ProjectState
+@inherits PageBase
+
+<div class="dropdown-wrapper">
+    <select id="js-select2-project" @bind="@ProjectState.Id" data-value="@ProjectState.Id" >
+        @if (defultValue == true)
+        {
+            <option value="@Guid.Empty" selected="@(ProjectState.Id == Guid.Empty ? "selected" : null)">-- Select Project --</option>
+        }
+        else
+        {
+            <option></option>@* Empty option for placeholder *@
+        }
+        @if (projectDTOs != null)
+        {
+            @foreach (var job in projectDTOs)
+            {
+               
+                <option value="@job.Id" selected="@(ProjectState.Id.Equals(job.Id) ? "selected" : null)">
+                    @job.Name (@(job.IsProject == true ? "Project" : "Role"))
+                </option>
+            }
+        }
+    </select>
+</div>
+
+<link rel="stylesheet" href="/vendors/select2/select2.css" />
+<script src="/vendors/select2/select2.min.js"></script>
+<script src="/js/select2-input.js"></script>
+
+@code {
+    private IEnumerable<JobDTO>? projectDTOs;
+    private bool isLoading = true;
+
+    [Parameter]
+    public bool? defultValue { get; set; } = false;
+    protected override async Task OnInitializedAsync()
+    {
+
+        var data = await _projectService.GetAllPagingAsync(1, int.MaxValue, null, false);
+        projectDTOs = data.Items;
+        ProjectState.OnStateChanged += async () => await SyncSelect2WithState();
+
+        StateHasChanged();
+    }
+    private async Task SyncSelect2WithState()
+    {
+        if (ProjectState.Id == Guid.Empty)
+        {
+            await JSRuntime.InvokeVoidAsync("eval",
+                "$('#js-select2-project').val('00000000-0000-0000-0000-000000000000').trigger('change');");
+        }
+       
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+
+            var dotNetReference = DotNetObjectReference.Create(this);
+            await JSRuntime.InvokeVoidAsync("initDotNetObjectWithKey", "project", dotNetReference);
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+    [JSInvokable("UpdateSelectedProject")]
+    public async void UpdateSelectedProject(string value)
+    {
+        if (!string.IsNullOrEmpty(value))
+        {
+            if (Guid.TryParse(value, out Guid jobId))
+            {
+                ProjectState.Id = jobId;
+                StateHasChanged();
+            }
+            else
+            {
+                Console.WriteLine("Invalid Job ID format.");
+            }
+        }
+        else
+        {
+            ProjectState.Id = Guid.Empty;
+        }
+    }
+
+
+
+
+
+
+}

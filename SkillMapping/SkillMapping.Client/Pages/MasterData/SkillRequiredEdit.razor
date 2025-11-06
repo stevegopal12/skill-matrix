@@ -1,0 +1,351 @@
+﻿@using SkillMapping.Client.Components
+@using SkillMapping.Client.Components.Popup
+@using SkillMapping.Client.Services
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Shared.DTOs
+@using SkillMapping.Shared.DTOs.MasterData
+@using SkillMapping.Shared.Utilities
+@using SkillMapping.Client.Components.Shared
+@using MudBlazor
+@using Microsoft.AspNetCore.Components.Forms
+@inherits PageBase
+@inject SkillStateService SkillState
+@inject SkillLevelStateService SkillLevelState
+@inject JobStateService JobState
+@inject ISkillRequiredService skillRequiredService
+
+<MudDialog ContentStyle="box-sizing: border-box; min-width: 600px;" class="mud-dialog-width-lg skill-dialog">
+    <DialogContent>
+        <div class="vessel-title-dialog">
+            <div class="dialog-title">
+                @(action?.Contains("Edit", StringComparison.OrdinalIgnoreCase) == true ? "Edit Skill Required" : "Add New Required")
+            </div>
+
+            <MudIconButton Icon="@Icons.Material.Outlined.Close"
+                           OnClick="@HandleCancel"
+                           Class="mud-button-close">
+            </MudIconButton>
+        </div>
+
+        <EditForm EditContext="@editContext" OnValidSubmit="HandleSubmit" OnInvalidSubmit="OnInValidSubmit">
+            <DataAnnotationsValidator />
+
+            <div class="form-container gap-4 d-flex flex-column">
+
+                <div class="form-group">
+                    <label class="form-label col-3">Job</label>
+                    <DropdownJob />
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label col-3">Skill</label>
+                    <DropdownSkill />
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label col-3">Level</label>
+                    <DropdownLevel />
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label col-3">Type</label>
+                    <MudRadioGroup Value="@Input.IsHighestAchieved"
+                                   ValueChanged="@((bool value) => OnIsHighestAchievedChanged(value))"
+                                   Orientation="Orientation.Horizontal">
+                        <MudRadio Value="true" Color="Color.Primary">Highest Achieved</MudRadio>
+                        <MudRadio Value="false" Color="Color.Secondary">Required for Role</MudRadio>
+                    </MudRadioGroup>
+                </div>
+            </div>
+
+            <div class="d-flex justify-right gap-2 mt-4">
+                <MudButton Variant="Variant.Outlined" OnClick="HandleCancel">Cancel</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           ButtonType="ButtonType.Submit" Disabled="@(!isSaveEnabled)">Save</MudButton>
+            </div>
+        </EditForm>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter]
+    public SkillRequiredDTO Input { get; set; } = new();
+
+    [Parameter]
+    public string? action { get; set; }
+
+    private bool hasUnsavedChanges = false;
+    private bool success = false;
+    private bool isSaveEnabled = false;
+
+    private SkillRequiredDTO initialSnapshot;
+    private string? selectedCategory;
+
+    protected override async Task OnInitializedAsync()
+    {
+        editContext = new EditContext(Input);
+        messageStore = new(editContext);
+        initialSnapshot = new SkillRequiredDTO();
+        initialSnapshot = Helper.CopyProperties(Input, initialSnapshot);
+
+       
+
+        //Subcripe event change
+        SkillState.OnStateChanged += async () => UpdateSelectedSkill();
+        SkillLevelState.OnStateChanged += async () => UpdateSelectedSkillLevel();
+        JobState.OnStateChanged += async () => UpdateSelectedJob();
+        if (action?.Contains("Edit", StringComparison.OrdinalIgnoreCase) == true )
+        {
+            if (Input.SkillId != Guid.Empty)
+            {
+                SkillState.Id = (Guid)Input.SkillId;
+            }
+            if (Input.JobId != Guid.Empty)
+            {
+                JobState.Id = (Guid)Input.JobId;
+            }
+            if(Input.RequiredLevelId != Guid.Empty)
+            {
+                SkillLevelState.Id = (Guid)Input.RequiredLevelId;
+            }
+        }
+    }
+
+    #region Service Dropbox Methods
+    private async Task UpdateSelectedJob()
+    {
+        if (JobState.Id != Guid.Empty)
+        {
+            Input.JobId = JobState.Id;
+        }
+
+        var isValid = editContext.Validate();
+        isSaveEnabled = isValid;
+        HandleFieldChange(
+                    action,
+                    Input,
+                    initialSnapshot,
+                    editContext,
+                    nameof(Input.JobId)
+                );
+        hasUnsavedChanges = editContext.IsModified();
+
+        StateHasChanged();
+    }
+
+    private async Task UpdateSelectedSkill()
+    {
+        if (SkillState.Id != Guid.Empty)
+        {
+            Input.SkillId = SkillState.Id;
+        }
+
+        var isValid = editContext.Validate();
+        isSaveEnabled = isValid;
+        HandleFieldChange(
+                        action,
+                        Input,
+                        initialSnapshot,
+                        editContext,
+                        nameof(Input.SkillId)
+                    );
+        hasUnsavedChanges = editContext.IsModified();
+        StateHasChanged();
+    }
+
+    private async Task UpdateSelectedSkillLevel()
+    {
+        if (SkillLevelState.Id != Guid.Empty)
+        {
+            Input.RequiredLevelId = SkillLevelState.Id;
+        }
+
+        var isValid = editContext.Validate();
+        isSaveEnabled = isValid;
+        HandleFieldChange(
+                  action,
+                  Input,
+                  initialSnapshot,
+                  editContext,
+                  nameof(Input.RequiredLevelId)
+              );
+        hasUnsavedChanges = editContext.IsModified();
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        ClearDropDownState();
+        GC.SuppressFinalize(this);
+    }
+
+    public void ClearDropDownState()
+    {
+        JobState.Id = Guid.Empty;
+        SkillState.Id = Guid.Empty;
+        SkillLevelState.Id = Guid.Empty;
+
+        JobState.OnStateChanged -= async () => await UpdateSelectedJob();
+        SkillState.OnStateChanged -= async () => await UpdateSelectedSkill();
+        SkillLevelState.OnStateChanged -= async () => await UpdateSelectedSkillLevel();
+    }
+
+    private void OnIsHighestAchievedChanged(bool value)
+    {
+        Input.IsHighestAchieved = value;
+        HandleFieldChange(
+           action,
+           Input,
+           initialSnapshot,
+           editContext,
+           nameof(Input.IsHighestAchieved)
+       );
+        hasUnsavedChanges = editContext.IsModified();
+        var check = editContext.Validate();
+        isSaveEnabled = check;
+        StateHasChanged();
+    }
+
+   
+
+    private ValueTask OnLocationChanging(LocationChangingContext context)
+    {
+        if (hasUnsavedChanges)
+        {
+            context.PreventNavigation();
+        }
+        return ValueTask.CompletedTask;
+    }
+    #endregion
+
+    private void OnInValidSubmit(EditContext editContext)
+    {
+        success = false;
+        OnInValidSubmit(editContext, typeof(SkillRequiredDTO), Input);
+    }
+
+    private async Task HandleSubmit()
+    {
+        if (editContext == null)
+            return;
+
+        var isValid = editContext.Validate();
+        if (!isValid)
+        {
+            success = false;
+            isSaveEnabled = false;
+            return;
+        }
+
+        ClearCustomError();
+        success = true;
+        isSaveEnabled = true;
+
+        if (action?.Contains("Add", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await AddSkillRequired();
+        }
+        else if (action?.Contains("Edit", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await UpdateSkillRequired();
+        }
+    }
+
+    private async Task AddSkillRequired()
+    {
+        var response = await skillRequiredService.AddAsync(Input);
+        if (response.StatusCode == 200)
+        {
+            await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateSuccessful("New Skill Required has been created.", "Success!"));
+            MudDialog?.Close(DialogResult.Ok(true));
+        }
+        else if (response.StatusCode >= 400 && response.StatusCode < 500)
+        {
+            var errorMessage = response.Message?.ToString();
+            if (errorMessage.Contains(Constants.DUPLICATE_DATA))
+            {
+                if (errorMessage.Contains("IsDeleted"))
+                {
+
+                    errorMessage = "An existing record was found but Deleted. If you want to use it, please restore it.";
+                }
+                else
+                {
+                    errorMessage = errorMessage.Replace(Constants.DUPLICATE_DATA, "");
+
+                }
+                await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure(errorMessage));
+            }
+            else
+            {
+                await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure(errorMessage));
+            }
+            success = false;
+            isSaveEnabled = false;
+        }
+        else if (response.StatusCode == 500)
+        {
+            var message = response.Message?.ToString() ?? "An unknown error occurred";
+            await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure(message));
+        }
+
+        ClearDropDownState();
+    }
+
+    private async Task UpdateSkillRequired()
+    {
+        var response = await skillRequiredService.UpdateAsync(Input, Input.Id);
+        if (response.StatusCode == 200)
+        {
+            await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateSuccessful("Skill Required has been updated."));
+            MudDialog?.Close(DialogResult.Ok(true));
+        }
+        else if (response.StatusCode >= 400 && response.StatusCode < 500)
+        {
+            var errorMessage = response.Message?.ToString();
+            if (errorMessage.Contains(Constants.DUPLICATE_DATA))
+            {
+                if (errorMessage.Contains("IsDeleted"))
+                {
+
+                    errorMessage = "An existing record was found but Deleted. If you want to use it, please restore it.";
+                }
+                else
+                {
+                    errorMessage = errorMessage.Replace(Constants.DUPLICATE_DATA, "");
+
+                }
+                await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure(errorMessage));
+            }
+            else
+            {
+                await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure(errorMessage));
+            }
+            success = false;
+            isSaveEnabled = false;
+        }
+        else if (response.StatusCode == 500)
+        {
+            var message = response.Message?.ToString() ?? "An unknown error occurred";
+            await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure(message));
+        }
+
+        ClearDropDownState();
+    }
+
+    private async Task HandleCancel()
+    {
+        if (hasUnsavedChanges)
+        {
+            var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_Error_UnsaveChange);
+            if (confirm?.Canceled == true) return;
+        }
+
+        ClearDropDownState();
+        MudDialog?.Cancel();
+    }
+}

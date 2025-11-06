@@ -1,0 +1,413 @@
+// Login page styles
+.login-page {
+    min-height: 100vh;
+    width: 100vw;
+    position: fixed;
+    top: 0;
+    left: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    .background-container {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        z-index: 1;
+
+        &::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800"><defs><linearGradient id="mountainGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:%23ff6b6b;stop-opacity:0.8" /><stop offset="50%" style="stop-color:%23ffa726;stop-opacity:0.6" /><stop offset="100%" style="stop-color:%234fc3f7;stop-opacity:0.4" /></linearGradient></defs><path d="M0,600 L200,400 L400,500 L600,300 L800,450 L1000,250 L1200,350 L1200,800 L0,800 Z" fill="url(%23mountainGrad)" opacity="0.3"/><path d="M0,700 L300,500 L600,600 L900,400 L1200,500 L1200,800 L0,800 Z" fill="url(%23mountainGrad)" opacity="0.2"/></svg>');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+    }
+
+    .main-content {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        width: 100%;
+        max-width: 1200px;
+        min-height: 100vh;
+        margin: 0 auto;
+    }
+
+    // Welcome Section
+    .welcome-section {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 3rem;
+        color: white;
+    }
+
+    .welcome-content {
+        text-align: left;
+        max-width: 500px;
+    }
+
+    .welcome-title {
+        font-size: 3.5rem !important;
+        font-weight: 700 !important;
+        line-height: 1.2 !important;
+        margin-bottom: 2rem !important;
+        color: white !important;
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+    }
+
+    .welcome-description {
+        font-size: 1.1rem !important;
+        line-height: 1.6 !important;
+        margin-bottom: 3rem !important;
+        color: rgba(255, 255, 255, 0.9) !important;
+        text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+    }
+
+    .social-icons {
+        display: flex;
+        gap: 1rem;
+    }
+
+    .social-icon {
+        color: white !important;
+        background: rgba(255, 255, 255, 0.1) !important;
+        border: 1px solid rgba(255, 255, 255, 0.2) !important;
+        backdrop-filter: blur(10px);
+        border-radius: 8px !important;
+        transition: all 0.3s ease;
+
+        &:hover {
+            background: rgba(255, 255, 255, 0.2) !important;
+            transform: translateY(-2px);
+        }
+    }
+
+    // Form Section
+    .form-section {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 3rem;
+    }
+
+    .form-container {
+        width: 100%;
+        max-width: 550px;
+        padding: 3rem;
+        background: rgba(255, 255, 255, 0.15);
+        backdrop-filter: blur(20px);
+        border-radius: 20px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        max-height: 90vh;
+        overflow-y: auto;
+
+        // For register form with more fields, make it scrollable
+        &::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        &::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+
+        &::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 3px;
+        }
+
+        &::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+    }
+
+    .form-title {
+        font-size: 2.5rem !important;
+        font-weight: 700 !important;
+        margin-bottom: 2rem !important;
+        color: white !important;
+        text-align: center;
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+    }
+
+    .form-group {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        margin-bottom: 1.5rem;
+        width: 100%;
+
+        .mud-input-control {
+            background: rgba(255, 255, 255, 0.95) !important;
+            border-radius: 8px !important;
+            backdrop-filter: blur(10px);
+            width: 100% !important;
+            border: none !important;
+
+            .mud-input-outlined {
+                border-radius: 8px !important;
+                border: 1px solid rgba(255, 255, 255, 0.4) !important;
+                border-color: rgba(255, 255, 255, 0.4) !important;
+
+                &:hover {
+                    border: 1px solid rgba(255, 255, 255, 0.6) !important;
+                    border-color: rgba(255, 255, 255, 0.6) !important;
+                }
+
+                &.mud-input-outlined-focused {
+                    border: 2px solid rgba(255, 255, 255, 0.8) !important;
+                    border-color: rgba(255, 255, 255, 0.8) !important;
+                    border-width: 2px !important;
+                }
+            }
+
+            // Override any default black borders
+            * {
+                border-color: transparent !important;
+            }
+
+            .mud-input-outlined,
+            .mud-input-outlined:hover,
+            .mud-input-outlined.mud-input-outlined-focused {
+                border-color: rgba(255, 255, 255, 0.4) !important;
+            }
+
+            .mud-input-outlined:hover {
+                border-color: rgba(255, 255, 255, 0.6) !important;
+            }
+
+            .mud-input-outlined.mud-input-outlined-focused {
+                border-color: rgba(255, 255, 255, 0.8) !important;
+            }
+
+            .mud-input-root {
+                color: #333 !important;
+                font-size: 1rem !important;
+
+                &::placeholder {
+                    color: rgba(0, 0, 0, 0.5) !important;
+                }
+            }
+
+            // Hide the internal label of MudTextField
+            .mud-input-label-outlined {
+                display: none !important;
+            }
+
+            // Ensure the input field has proper padding without label
+            .mud-input-root-outlined {
+                padding: 12px 14px !important;
+            }
+
+            // Remove any default MudBlazor borders and outlines
+            .mud-input-root {
+                border: none !important;
+                outline: none !important;
+                box-shadow: none !important;
+
+                &:focus {
+                    border: none !important;
+                    outline: none !important;
+                    box-shadow: none !important;
+                }
+            }
+
+            // Ensure no black borders anywhere in the input
+            &,
+            *,
+            .mud-input-root,
+            .mud-input-root * {
+                border-color: transparent !important;
+            }
+
+            // Only apply our custom white borders to the outlined variant
+            .mud-input-outlined {
+                border: 1px solid rgba(255, 255, 255, 0.4) !important;
+
+                &:hover {
+                    border: 1px solid rgba(255, 255, 255, 0.6) !important;
+                }
+
+                &.mud-input-outlined-focused {
+                    border: 2px solid rgba(255, 255, 255, 0.8) !important;
+                }
+            }
+        }
+    }
+
+    .form-row {
+        display: flex;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+        width: 100%;
+    }
+
+    .form-group-half {
+        flex: 1;
+        margin-bottom: 0;
+    }
+
+    .form-label {
+        color: rgba(255, 255, 255, 0.9) !important;
+        font-weight: 500 !important;
+        font-size: 0.9rem !important;
+        margin-bottom: 0.5rem !important;
+        text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+    }
+
+    .remember-me {
+        margin-bottom: 2rem;
+        display: flex;
+        align-items: center;
+
+        .mud-checkbox {
+            color: white !important;
+        }
+
+        .mud-form-label {
+            color: rgba(255, 255, 255, 0.9) !important;
+        }
+    }
+
+    .signin-button {
+        width: 100% !important;
+        height: 50px !important;
+        font-size: 1.1rem !important;
+        font-weight: 600 !important;
+        border-radius: 12px !important;
+        background: linear-gradient(45deg, #ff6b6b, #ffa726) !important;
+        color: white !important;
+        text-transform: none !important;
+        box-shadow: 0 4px 15px rgba(255, 107, 107, 0.3) !important;
+        transition: all 0.3s ease !important;
+        border: none !important;
+
+        &:hover {
+            transform: translateY(-2px) !important;
+            box-shadow: 0 6px 20px rgba(255, 107, 107, 0.4) !important;
+        }
+
+        &:disabled {
+            background: rgba(255, 255, 255, 0.3) !important;
+            box-shadow: none !important;
+            transform: none !important;
+            color: rgba(255, 255, 255, 0.6) !important;
+        }
+    }
+
+    .form-links {
+        text-align: center;
+        margin: 1.5rem 0;
+    }
+
+    .forgot-password {
+        color: rgba(255, 255, 255, 0.8) !important;
+        text-decoration: none !important;
+        font-size: 0.9rem !important;
+        transition: color 0.3s ease;
+
+        &:hover {
+            color: #ff6b6b !important;
+        }
+    }
+
+    .terms-text {
+        text-align: center !important;
+        color: rgba(255, 255, 255, 0.7) !important;
+        font-size: 0.8rem !important;
+        line-height: 1.4 !important;
+        margin-top: 2rem !important;
+    }
+
+    .terms-link {
+        color: #ff6b6b !important;
+        text-decoration: none !important;
+        transition: color 0.3s ease;
+
+        &:hover {
+            color: #ffa726 !important;
+        }
+    }
+
+    // Responsive Design
+    @media (max-width: 960px) {
+        .main-content {
+            flex-direction: column;
+            padding: 1rem;
+        }
+        
+        .welcome-section {
+            padding: 2rem 1rem;
+            min-height: auto;
+            text-align: center;
+        }
+        
+        .welcome-title {
+            font-size: 2.5rem !important;
+        }
+        
+        .welcome-description {
+            font-size: 1rem !important;
+            margin-bottom: 2rem !important;
+        }
+        
+        .form-section {
+            padding: 1rem;
+            min-height: auto;
+        }
+        
+        .form-container {
+            padding: 2rem;
+            max-width: 100%;
+            max-height: 85vh;
+        }
+        
+        .social-icons {
+            justify-content: center;
+        }
+    }
+
+    @media (max-width: 600px) {
+        .welcome-title {
+            font-size: 2rem !important;
+        }
+        
+        .form-title {
+            font-size: 2rem !important;
+        }
+        
+        .form-container {
+            padding: 1.5rem;
+            max-height: 80vh;
+        }
+        
+        .social-icons {
+            justify-content: center;
+        }
+        
+        .form-row {
+            flex-direction: column;
+            gap: 0;
+        }
+        
+        .form-group-half {
+            margin-bottom: 1.5rem;
+        }
+    }
+}

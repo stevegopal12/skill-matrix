@@ -1,0 +1,40 @@
+﻿@using SkillMapping.Client.Components.Shared
+@using Microsoft.AspNetCore.Components.Web
+@using MudBlazor
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <link href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700&display=swap" rel="stylesheet" />
+    <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="/vendors/bootstrap.min.css" />
+    <link rel="stylesheet" href="/styles/app.min.css?v=@DateTime.Now.Ticks" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico?v=@DateTime.Now.Ticks" />
+    <HeadOutlet @rendermode="InteractiveWebAssembly" />
+</head>
+
+<body>
+    <Routes />
+    <MudPaper Class="loading" id="loading">
+        <div class="loading__content">
+      
+            @* <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-2" /> *@
+            <div class="progress" style="height: 5px;">
+                <div id="loadingBar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" aria-valuenow="85" aria-valuemin="0" aria-valuemax="100" style="width: 65%"></div>
+            </div>
+        </div>
+    </MudPaper>
+
+    <script src="/vendors/chart.js/chart.umd.js"></script>
+    <script src="/js/ChartSetup.js"></script>
+    <script src="/js/jquery-3.7.1.min.js"></script>
+    <script src="_content/MudBlazor/MudBlazor.min.js"></script>
+    <script src="_framework/blazor.web.js" autostart="false"></script>
+    <script src="/js/app.js?v=@DateTime.Now.Ticks"></script>
+
+</body>
+
+</html>

@@ -1,0 +1,152 @@
+﻿@using SkillMapping.Client.Components.Popup
+@using SkillMapping.Client.Pages
+@using SkillMapping.Client.Services.Generic
+@using SkillMapping.Shared.DTOs.MasterData
+@using SkillMapping.Shared.DTOs.Paging
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Shared.Utilities
+@inherits PageBase
+
+@typeparam TDto where TDto : class, ITypeDto
+
+<MudPaper Class="pa-4" Elevation="2">
+    <MudText Typo="Typo.h5" Align="Align.Center">@Title</MudText>
+
+    <!-- Input -->
+    <MudStack Row="true" Spacing="2">
+        <MudTextField @bind-Value="_newName" Placeholder="Enter type name" FullWidth="true" />
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="AddItem">Add</MudButton>
+    </MudStack>
+
+    <MudDivider Class="my-4" />
+
+    <!-- Data grid -->
+    <MudDataGrid T="TDto" Items="_pagedItems" Dense="true">
+        <Columns>
+            <PropertyColumn T="TDto" TProperty="string"
+                            Property="@(x => x.Name)"
+                            Title="Name" />
+
+            <TemplateColumn>
+                <CellTemplate Context="cell">
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                   Color="Color.Error"
+                                   OnClick="() => DeleteItem(cell.Item)" />
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+    </MudDataGrid>
+
+    <!-- Custom pagination -->
+    <div class="p-paginator mt-3">
+        <div class="pagination-info">
+            @{
+                var firstItem = _totalItems > 0 ? ((_pageNumber - 1) * _pageSize + 1) : 0;
+                var lastItem = _totalItems > 0 ? Math.Min(_pageNumber * _pageSize, _totalItems) : 0;
+            }
+            @if (_totalItems == 0)
+            {
+                <span>Showing 0 of 0 entries</span>
+            }
+            else
+            {
+                <span>Showing @firstItem to @lastItem of @_totalItems entries</span>
+            }
+        </div>
+
+        <MudPagination Rectangular="true"
+                       Variant="Variant.Outlined"
+                       Selected="@_pageNumber"
+                       SelectedChanged="OnPageChanged"
+                       BoundaryCount="4"
+                       Count="@_totalPages"
+                       Color="Color.Info" />
+    </div>
+</MudPaper>
+
+@code {
+    [Inject] public ITrainingTypeService TrainingTypeService { get; set; } = default!;
+    [Inject] public ICertificationTypeService CertificationTypeService { get; set; } = default!;
+    public IService<TDto> _service { get; set; } = default!;
+
+    [Parameter] public string Title { get; set; }
+
+    private List<TDto> _pagedItems = new();
+    private string _newName = string.Empty;
+    private int _pageNumber = 1;
+    private int _pageSize = 4;
+    private int _totalItems;
+    private int _totalPages => (int)Math.Ceiling((double)_totalItems / _pageSize);
+
+    protected override async Task OnInitializedAsync()
+    {
+ 
+        if (typeof(TDto) == typeof(TrainingTypeDTO))
+            _service = (IService<TDto>)TrainingTypeService;
+        else if (typeof(TDto) == typeof(CertificationTypeDTO))
+            _service = (IService<TDto>)CertificationTypeService;
+        else
+            throw new InvalidOperationException($"No service registered for type {typeof(TDto).Name}");
+
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        var result = await _service!.GetAllPagingExceptIsDeletedAsync(_pageNumber, _pageSize);
+        _pagedItems = result.Items.ToList();
+        _totalItems = result.TotalItems;
+    }
+
+    private async Task AddItem()
+    {
+        if (!string.IsNullOrWhiteSpace(_newName))
+        {
+            var item = Activator.CreateInstance<TDto>();
+            item.Name = _newName.Trim();
+            item.Id = Guid.NewGuid();
+
+            var response = await _service!.AddAsync(item);
+            if (response.StatusCode == 200)
+            {
+                _newName = string.Empty;
+                _pageNumber = 1;
+                await LoadData();
+            }
+            if (response.StatusCode != 200 && response.Message.ToString().Contains(Constants.DUPLICATE_DATA))
+            {
+                var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure($"\"{_newName}\" Duplidate Data"));
+                await LoadData();
+            }
+        }
+    }
+
+    private async Task DeleteItem(TDto item)
+    {
+
+        var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_ConfirmDelete($"Are you sure you want to delete ' {typeof(TDto).Name}'?"));
+        if (confirm?.Canceled == true) return;
+
+        var response = await _service!.DeleteAsync(item.Id);
+        if (response.StatusCode == 200)
+        {
+            if (_pageNumber * _pageSize >= _totalItems && _pageNumber > 1)
+                _pageNumber--;
+
+            await LoadData();
+        }
+    }
+
+    private async Task OnPageChanged(int i)
+    {
+        _pageNumber = i;
+        await LoadData();
+    }
+
+    private async Task OnPageSizeChanged(int size)
+    {
+        _pageSize = size;
+        _pageNumber = 1;
+        await LoadData();
+    }
+}

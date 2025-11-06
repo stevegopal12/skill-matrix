@@ -1,0 +1,413 @@
+@using SkillMapping.Client.Components
+@using SkillMapping.Client.Components.Popup
+@using SkillMapping.Client.Services.Employee
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Shared.DTOs
+@using SkillMapping.Shared.DTOs.Employees
+@using SkillMapping.Shared.DTOs.MasterData
+@using SkillMapping.Shared.Utilities
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using MudBlazor
+@inherits PageBase
+@inject IEmployeeService EmployeeService
+@inject IJobService JobService
+@inject IMasterDataService MasterDataService
+
+<MudDialog ContentStyle="box-sizing: border-box; min-width: 600px;" class="mud-dialog-width-lg category-dialog">
+    <DialogContent>
+        <div class="vessel-title-dialog">
+            <div class="dialog-title">
+                Edit Employee Details
+            </div>
+
+            <MudIconButton Icon="@Icons.Material.Outlined.Close" OnClick="@HandleCancel"
+                           Class="mud-button-close">
+            </MudIconButton>
+        </div>
+
+        <EditForm EditContext="@editContext" OnValidSubmit="HandleSubmit" OnInvalidSubmit="OnInValidSubmit">
+            <DataAnnotationsValidator />
+
+            <div class="form-container gap-4 d-flex flex-column">
+                <div class="form-group">
+                    <label class="form-label col-3">Employee Name</label>
+                    <MudTextField @bind-Value="Input.UserName"
+                                  Error="Input.UserNameError"
+                                  TextChanged="@(() => OnTextChanged("UserName", Input.UserName))"
+                                  Variant="Variant.Outlined"
+                                  Immediate="true"
+                                  MaxLength="200"
+                                  Placeholder="Enter employee name" Class="w-100"/>
+                </div>
+                @if (Input.UserNameError)
+                {
+                    <ValidationMessage For="() => Input.UserName" class="text-danger pt-1" />
+                }
+
+                <div class="form-group">
+                    <label class="form-label col-3">Email</label>
+                    <MudTextField @bind-Value="Input.Email"
+                                  Error="Input.EmailError"
+                                  TextChanged="@(() => OnTextChanged("Email", Input.Email))"
+                                  Variant="Variant.Outlined"
+                                  Immediate="true"
+                                  MaxLength="200"
+                                  Placeholder="Enter email address" Class="w-100"/>
+                </div>
+                @if (Input.EmailError)
+                {
+                    <ValidationMessage For="() => Input.Email" class="text-danger pt-1" />
+                }
+
+                <div class="form-group">
+                    <label class="form-label col-3">Job Title</label>
+                    <MudSelect T="Guid?" Value="@Input.JobId"
+                               Error="Input.JobIdError"
+                               Variant="Variant.Outlined"
+                               Placeholder="Select job title"
+                               ToStringFunc="@((Guid? id) => id.HasValue ? jobs.FirstOrDefault(j => j.Id == id)?.Name ?? id.ToString() : string.Empty)"
+                               ValueChanged="OnJobIdChanged">
+                        @if (jobs != null)
+                        {
+                            @foreach (var job in jobs)
+                            {
+                                <MudSelectItem T="Guid?" Value="@job.Id">@job.Name</MudSelectItem>
+                            }
+                        }
+                    </MudSelect>
+                </div>
+                @if (Input.JobIdError)
+                {
+                    <ValidationMessage For="() => Input.JobId" class="text-danger pt-1" />
+                }
+
+                <div class="form-group">
+                    <label class="form-label col-3">Department</label>
+                    <MudSelect T="Guid?" Value="@Input.DepartmentId"
+                               Error="Input.DepartmentIdError"
+                               Variant="Variant.Outlined"
+                               Placeholder="Select department"
+                               ToStringFunc="@((Guid? id) => id.HasValue ? departments.FirstOrDefault(d => d.Id == id)?.DisplayValue ?? id.ToString() : string.Empty)"
+                               ValueChanged="OnDepartmentIdChanged">
+                        @if (departments != null)
+                        {
+                            @foreach (var dept in departments)
+                            {
+                                <MudSelectItem T="Guid?" Value="@dept.Id">@dept.DisplayValue</MudSelectItem>
+                            }
+                        }
+                    </MudSelect>
+                </div>
+                @if (Input.DepartmentIdError)
+                {
+                    <ValidationMessage For="() => Input.DepartmentId" class="text-danger pt-1" />
+                }
+            </div>
+
+            <div class="d-flex justify-right gap-2 mt-4">
+                <MudButton Variant="Variant.Outlined" OnClick="HandleCancel">Cancel</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" ButtonType="ButtonType.Submit" Disabled="@(!isSaveEnabled)">Save</MudButton>
+            </div>
+        </EditForm>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter]
+    public EmployeeDTO Input { get; set; } = new();
+    [Parameter]
+    public string? action { get; set; }
+    
+    private bool hasUnsavedChanges = false;
+    bool success = false;
+    bool isSaveEnabled = false;
+    private EmployeeDTO initialSnapshot;
+
+    // Dropdown data
+    private List<JobDTO> jobs = new();
+    private List<MasterDataDTO> departments = new();
+
+    protected override void OnInitialized()
+    {
+        editContext = new EditContext(Input);
+        messageStore = new(editContext);
+        initialSnapshot = new EmployeeDTO();
+        initialSnapshot = Helper.CopyProperties(Input, initialSnapshot);
+
+    
+        // CheckFormValidation();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDropdownData();
+       
+    }
+
+    private async Task LoadDropdownData()
+    {
+        try
+        {
+            var jobsResponse = await JobService.GetAllPagingAsync(1,int.MaxValue,null,false);
+            if (jobsResponse != null)
+            {
+                jobs = jobsResponse.Items.ToList();
+            }
+
+            var deptResponse = await MasterDataService.GetAllByTypeAsync(3);
+            if (deptResponse != null)
+            {
+                departments = deptResponse;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading dropdown data: {ex.Message}");
+        }
+    }
+
+    private void OnInValidSubmit(EditContext editContext)
+    {
+        success = false;
+        OnInValidSubmit(editContext, typeof(EmployeeDTO), Input);
+    }
+
+    private void OnTextChanged(string fieldName, string? value)
+    {
+        HandleTextChanged(
+                        Input,
+                        fieldName,
+                        value,
+                        initialSnapshot,
+                        editContext,
+                        action ?? string.Empty,
+                        enabled => isSaveEnabled = enabled,
+                        hasChanges => hasUnsavedChanges = hasChanges
+        );
+        StateHasChanged();
+    }
+
+    private void OnJobIdChanged(Guid? newJobId)
+    {
+        OnEntityIdChanged(
+        newJobId,
+        nameof(Input.JobId),
+        nameof(Input.JobTitle),
+        "JobIdError",
+        jobs,
+        j => j.Id,
+        j => j.Name
+        );
+    }
+
+    private void OnDepartmentIdChanged(Guid? newDepartmentId)
+    {
+        OnEntityIdChanged(
+            newDepartmentId,
+            nameof(Input.DepartmentId),
+            nameof(Input.DepartmentName),
+            "DepartmentIdError",
+            departments,
+            d => d.Id,
+            d => d.DisplayValue
+        );
+    }
+    private void OnEntityIdChanged<T>(
+                                Guid? newId,
+                                string idPropertyName,
+                                string namePropertyName,
+                                string errorPropertyName,
+                                IEnumerable<T> dataSource,
+                                Func<T, Guid> idSelector,
+                                Func<T, string> displaySelector)
+    {
+
+        var idProp = Input.GetType().GetProperty(idPropertyName);
+        idProp?.SetValue(Input, newId);
+
+
+        var selectedItem = dataSource.FirstOrDefault(x => idSelector(x) == newId);
+        if (selectedItem != null)
+        {
+            var nameProp = Input.GetType().GetProperty(namePropertyName);
+            nameProp?.SetValue(Input, displaySelector(selectedItem));
+        }
+
+        // Clear error
+        ClearFieldError(Input, idPropertyName);
+
+        // Validate form
+        var errorProp = Input.GetType().GetProperty(errorPropertyName);
+        var check = editContext.Validate();
+        isSaveEnabled = check;
+
+        if (errorProp != null && errorProp.PropertyType == typeof(bool))
+        {
+            var status = CheckNameFieldStatus(Input, idPropertyName, newId?.ToString());
+            errorProp.SetValue(Input, status);
+        }
+
+        HandleFieldChange(
+            action,
+            Input,
+            initialSnapshot,
+            editContext,
+            idPropertyName
+        );
+
+        hasUnsavedChanges = editContext.IsModified();
+        StateHasChanged();
+    }
+
+    private ValueTask OnLocationChanging(LocationChangingContext context)
+    {
+        if (hasUnsavedChanges)
+        {
+            context.PreventNavigation();
+        }
+        return ValueTask.CompletedTask;
+    }
+
+
+    private async Task HandleSubmit()
+    {     
+        if (editContext == null)
+        {
+            return;
+        }
+        
+        var isValid = editContext.Validate();
+        
+        if (!isValid)
+        {
+            success = false;
+            isSaveEnabled = false;
+            return;
+        }
+        
+        ClearCustomError();
+        
+        success = true;
+        isSaveEnabled = true;
+        
+        if (action?.Contains("Add", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await AddEmployee(editContext);
+        }
+        else if (action?.Contains("Edit", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await UpdateEmployee(editContext);
+        }
+    }
+
+    private async Task AddEmployee(EditContext editContext)
+    {
+                        BaseResponse response = await EmployeeService.AddAsync(Input);
+
+        if (response.StatusCode == 400)
+        {
+            var message = response.Message?.ToString();
+            if (!string.IsNullOrEmpty(message) && message.Contains(Constants.DUPLICATE_DATA))
+            {
+                success = false;
+                var fieldName = ExtractFieldNameFromDuplicateError(message);
+                var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.Employee_Error_DuplicateData(fieldName));
+                isSaveEnabled = false;
+                StateHasChanged();
+                return;
+            }
+        }
+        if (response.StatusCode.Equals(500))
+        {
+            success = false;
+            var message = response.Message?.ToString() ?? "An unknown error occurred";
+            var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure(message));
+            return;
+        }
+        if (response.StatusCode.Equals(200))
+        {
+            success = true;
+            var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateSuccessful("New Employee has been created.", "Success!"));
+            MudDialog?.Close(DialogResult.Ok(true));
+            return;
+        }
+    }
+
+    private async Task UpdateEmployee(EditContext editContext)
+    {
+        if (Input == null)
+        {
+            throw new ArgumentNullException(nameof(Input), "No employee selected for update.");
+        }
+
+                        BaseResponse response = await EmployeeService.UpdateAsync(Input, Input.Id);
+
+        if (response.StatusCode != 200)
+        {
+            var message = response.Message?.ToString();
+            if (!string.IsNullOrEmpty(message))
+            {
+                if (message.Contains(Constants.NOT_FOUND_DATA))
+                {
+                    var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure("The employee you are trying to update could not be found."));
+                    success = false;
+                    isSaveEnabled = false;
+                    StateHasChanged();
+                    return;
+                }
+                if (message.Contains(Constants.DUPLICATE_DATA))
+                {
+                    var fieldName = ExtractFieldNameFromDuplicateError(message);
+                    var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.Employee_Error_DuplicateData(fieldName));
+                    success = false;
+                    isSaveEnabled = false;
+                    StateHasChanged();
+                    return;
+                }
+                success = false;
+                isSaveEnabled = false;
+                StateHasChanged();
+                return;
+            }
+        }
+        if (response.StatusCode.Equals(500))
+        {
+            success = false;
+            var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure("A system error has occurred. We are working to resolve it as soon as possible.", "Error!"));
+        }
+        if (response.StatusCode.Equals(200))
+        {
+            success = true;
+            var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateSuccessful("Employee information has been updated."));
+            MudDialog?.Close(DialogResult.Ok(true));
+        }
+    }
+
+    private async Task HandleCancel()
+    {
+        if (hasUnsavedChanges)
+        {
+            var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_Error_UnsaveChange);
+            if (confirm?.Canceled == true) return;
+        }
+        MudDialog?.Cancel();
+    }
+
+    private string ExtractFieldNameFromDuplicateError(string errorMessage)
+    {
+        if (string.IsNullOrEmpty(errorMessage))
+            return "Unknown Field";
+
+        var parts = errorMessage.Split(' ');
+        if (parts.Length > 0)
+        {
+            return parts[0];
+        }
+
+        return "Unknown Field";
+    }
+}

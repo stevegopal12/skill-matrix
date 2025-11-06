@@ -1,0 +1,68 @@
+﻿.vessel-title-dialog {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+//custom MUD
+.vessel__view .mud-table-root .mud-table-head {
+    background: #F2F7FF;
+    height: 54px;
+}
+
+.vessel__view .mud-table-striped .mud-table-container .mud-table-root .mud-table-body .mud-table-row:nth-of-type(odd) {
+    background-color: none;
+}
+.vessel__view .mud-table-sort-label {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 19.6px;
+    text-align: left;
+}
+
+.vessel__view .mud-button-outlined{
+    border:none;
+}
+.vessel__view .mud-pagination-outlined .mud-pagination-item-selected .mud-button-outlined-info {
+    border: 1px solid var(--mud-palette-info);
+}
+.vessel-selected-box .mud-input.mud-input-outlined.mud-input-adorned-end {
+    height: 40px;
+}
+.vessel-selected-box .select2-container .select2-choice .select2-arrow {
+    background: none;
+    border-left: none;
+}
+.vessel-selected-box .select2-container .select2-choice {
+    background: none;
+    height: 40px;
+    display: flex;
+    align-items: center;
+}
+
+.select2-result-selectable .select2-match,
+.select2-result-unselectable .select2-match {
+    text-decoration: none !important;
+}
+.with-validation-message .mud-input-control-helper-container {
+    display:none;
+}
+// BEM block
+.vessel__view {
+
+
+    &__pagination-info {
+        padding-left: 24px;
+    }
+}
+
+//Dialog
+
+.dialog-title {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 30.8px;
+    text-align: left;
+    color: #333333;
+}

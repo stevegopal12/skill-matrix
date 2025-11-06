@@ -1,0 +1,315 @@
+@page "/leaderboard"
+
+@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Client.Components.Popup
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Shared.DTOs.MasterData
+@using SkillMapping.Shared.DTOs.Paging
+@using Microsoft.AspNetCore.Components.Web
+@inject JobStateService JobState
+@inject DepartmentStateService DepartmentState
+@inject IRankService RankService
+@inject IBadgeQuestService BadgeQuestService
+@inject IMasterDataService MasterDataService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+@implements IDisposable
+
+<link rel="stylesheet" href="/styles/leaderboard.scss" />
+
+    <h2 class="text-center font-bold mb-3">Leaderboard</h2>
+
+    <div class="card p-4 mb-4" style="margin: auto;">
+        <div class="d-flex align-items-center gap-3">
+            <div class="d-flex gap-3" style="flex: 2;">
+                <div class="w-100">
+                    <DropdownDepartment></DropdownDepartment>
+                </div>
+                <div class="w-100">
+                    <DropdownJob></DropdownJob>
+                </div>
+            </div>
+
+            <div style="flex: 1;">
+                <UserNameSearch OnSearch="OnUsernameSearch" />
+            </div>
+        </div>
+    </div>
+
+    <MudDataGrid @ref="dataGrid"
+                 T="RankDTO"
+                 ServerData="LoadServerData"
+                 Dense="true"
+                 Hover="true"
+                 Bordered="false"
+                 Class="mud-custom-data-table">
+        
+                   <Columns>
+                       <TemplateColumn Title="Rank" Sortable="true" SortBy="@(x => "rank")">
+                           <CellTemplate>
+                               <div @onclick="@(() => ShowUserBadges(context.Item))" style="cursor: pointer;">
+                                   <MudChip T="string" Class="@GetRankChipClass(context.Item)" Size="Size.Small">
+                                       #@GetRankPosition(context.Item)
+                                   </MudChip>
+                               </div>
+                           </CellTemplate>
+                       </TemplateColumn>
+                       <TemplateColumn Title="Name" Sortable="false">
+                           <CellTemplate>
+                               <div @onclick="@(() => ShowUserBadges(context.Item))" style="cursor: pointer;">
+                                   @context.Item.UserProfile.UserName
+                               </div>
+                           </CellTemplate>
+                       </TemplateColumn>
+                       <TemplateColumn Title="Email" Sortable="false">
+                           <CellTemplate>
+                               <div @onclick="@(() => ShowUserBadges(context.Item))" style="cursor: pointer;">
+                                   @context.Item.UserProfile.Email
+                               </div>
+                           </CellTemplate>
+                       </TemplateColumn>
+                       <TemplateColumn Title="Job" Sortable="false">
+                           <CellTemplate>
+                               <div @onclick="@(() => ShowUserBadges(context.Item))" style="cursor: pointer;">
+                                   @context.Item.UserProfile.JobTitle
+                               </div>
+                           </CellTemplate>
+                       </TemplateColumn>
+                       <TemplateColumn Title="Department" Sortable="false">
+                           <CellTemplate>
+                               <div @onclick="@(() => ShowUserBadges(context.Item))" style="cursor: pointer;">
+                                   @context.Item.UserProfile.DepartmentName
+                               </div>
+                           </CellTemplate>
+                       </TemplateColumn>
+                       <TemplateColumn Title="Points" Sortable="true" SortBy="@(x => "points")">
+                           <CellTemplate>
+                               <div @onclick="@(() => ShowUserBadges(context.Item))" style="cursor: pointer;">
+                                   <MudChip T="int" Color="Color.Success" Size="Size.Small">
+                                       @context.Item.TotalPoint
+                                   </MudChip>
+                               </div>
+                           </CellTemplate>
+                       </TemplateColumn>
+                       <TemplateColumn Title="Badges" Sortable="true" SortBy="@(x => "badges")">
+                           <CellTemplate>
+                               <div @onclick="@(() => ShowUserBadges(context.Item))" style="cursor: pointer;">
+                                   <span class="badge-count">@context.Item.TotalBadgePassed</span>
+                               </div>
+                           </CellTemplate>
+                       </TemplateColumn>
+                   </Columns>
+
+        <PagerContent>
+            <MudDataGridPager T="RankDTO" PageSizeOptions="new int[] {5, 10, 20, 50}" />
+        </PagerContent>
+    </MudDataGrid>
+
+
+@code {
+    private const int DEFAULT_PAGE_SIZE = 10;
+
+    private bool isLoading = true;
+    private string? searchName = null;
+
+    // DataGrid reference
+    MudDataGrid<RankDTO> dataGrid;
+    
+
+    protected override async Task OnInitializedAsync()
+    {
+        SubscribeToStateChanges();
+    }
+
+
+
+    public void Dispose()
+    {
+        UnsubscribeFromStateChanges();
+        GC.SuppressFinalize(this);
+    }
+
+    private async Task<GridData<RankDTO>> LoadServerData(GridState<RankDTO> state)
+    {
+        try
+        {
+            var pageParameters = new RankPageParameters
+            {
+                PageNumber = state.Page + 1, // MudDataGrid uses 0-based page, API uses 1-based
+                PageSize = state.PageSize,
+                SortBy = GetSortByFromState(state),
+                SortDirection = GetSortDirectionFromState(state)
+            };
+
+            // Apply current state filters
+            ApplyCurrentStateFilters(pageParameters);
+
+            // Apply search name if provided
+            if (!string.IsNullOrEmpty(searchName))
+            {
+                pageParameters.Search = searchName;
+            }
+
+            var response = await RankService.GetRanksWithFiltersAsync(pageParameters);
+
+            if (response?.Items != null)
+            {
+                return new GridData<RankDTO>
+                {
+                    Items = response.Items,
+                    TotalItems = response.TotalItems
+                };
+            }
+
+            return new GridData<RankDTO>
+            {
+                Items = new List<RankDTO>(),
+                TotalItems = 0
+            };
+        }
+        catch (Exception ex)
+        {
+            // TODO: Add proper error logging
+            return new GridData<RankDTO>
+            {
+                Items = new List<RankDTO>(),
+                TotalItems = 0
+            };
+        }
+    }
+
+    private string GetSortByFromState(GridState<RankDTO> state)
+    {
+        if (state.SortDefinitions?.Any() == true)
+        {
+            var sortDef = state.SortDefinitions.First();
+            
+            // Try to get the sort field from SortFunc
+            if (sortDef.SortFunc != null)
+            {
+                try
+                {
+                    // Create a sample object to test the SortFunc
+                    var sampleRank = new RankDTO();
+                    var result = sortDef.SortFunc(sampleRank);
+                    
+                    // If the result is a string, it means we're using our custom SortBy expressions
+                    if (result is string sortField)
+                    {
+                        return sortField;
+                    }
+                }
+                catch (Exception ex)
+                {
+                }
+            }
+            
+            // Fallback to default
+            return "points";
+        }
+        return "rank";
+    }
+
+    private string GetSortDirectionFromState(GridState<RankDTO> state)
+    {
+        if (state.SortDefinitions?.Any() == true)
+        {
+            var sortDef = state.SortDefinitions.First();
+            return sortDef.Descending ? "desc" : "asc";
+        }
+        return "desc";
+    }
+
+    private async Task OnUsernameSearch(string username)
+    {
+        searchName = username;
+        await dataGrid.ReloadServerData();
+    }
+
+    private async Task UpdateSelectedDepartment()
+    {
+        Console.WriteLine("UpdateSelectedDepartment called");
+        await dataGrid.ReloadServerData();
+        StateHasChanged();
+    }
+
+    private async Task UpdateSelectedJob()
+    {
+        Console.WriteLine("UpdateSelectedJob called");
+        await dataGrid.ReloadServerData();
+        StateHasChanged();
+    }
+
+
+    private void SubscribeToStateChanges()
+    {
+        DepartmentState.OnStateChanged += async () => await UpdateSelectedDepartment();
+        JobState.OnStateChanged += async () => await UpdateSelectedJob();
+    }
+
+    private void UnsubscribeFromStateChanges()
+    {
+        DepartmentState.OnStateChanged -= async () => await UpdateSelectedDepartment();
+        JobState.OnStateChanged -= async () => await UpdateSelectedJob();
+    }
+
+
+    private void ApplyCurrentStateFilters(RankPageParameters filter)
+    {
+        if (DepartmentState.Id != Guid.Empty)
+        {
+            filter.DepartmentId = DepartmentState.Id;
+        }
+
+        if (JobState.Id != Guid.Empty)
+        {
+            filter.JobId = JobState.Id;
+        }
+    }
+
+
+    private int GetRankPosition(RankDTO rank)
+    {
+        // For server-side data, we can use the CurrentRank property that's already calculated on the server
+        return rank.CurrentRank;
+    }
+
+    private string GetRankChipClass(RankDTO rank)
+    {
+        var position = GetRankPosition(rank);
+        return position switch
+        {
+            1 => "rank-chip rank-1",
+            2 => "rank-chip rank-2", 
+            3 => "rank-chip rank-3",
+            >= 4 => "rank-chip rank-other",
+            _ => "rank-chip"
+        };
+    }
+
+    private async Task ShowUserBadges(RankDTO rank)
+    {
+        try
+        {
+            // Get user badges
+            var userBadges = await BadgeQuestService.GetUserBadgesWithCompletionAsync(rank.UserProfile.Id);
+            
+            var parameters = new DialogParameters
+            {
+                ["UserProfile"] = rank.UserProfile,
+                ["UserBadges"] = userBadges ?? new List<UserBadgeDTO>(),
+                ["UserRank"] = rank
+            };
+
+            var dialog = await DialogService.ShowAsync<UserBadgesDialog>($"{rank.UserProfile.UserName} - Badges & Achievements", parameters);
+            await dialog.Result;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading user badges: {ex.Message}", Severity.Error);
+        }
+    }
+}
+

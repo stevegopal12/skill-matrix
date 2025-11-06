@@ -1,0 +1,311 @@
+﻿@using SkillMapping.Client.Components.Popup
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Shared.DTOs
+@using SkillMapping.Shared.DTOs.MasterData
+@using SkillMapping.Shared.Enums
+@using SkillMapping.Shared.Utilities
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@inherits PageBase
+@inject IJobService jobService
+<MudDialog ContentStyle="box-sizing: border-box;" class="mud-dialog-width-md" Style="min-width:700px;">
+    <DialogContent>
+        <div class="vessel-title-dialog">
+            <div class="dialog-title">
+                @MudDialog.Title
+            </div>
+
+            <MudIconButton Icon="@Icons.Material.Outlined.Close" OnClick="@HandleCancel"
+                           Class="mud-button-close">
+            </MudIconButton>
+        </div>
+
+        <EditForm EditContext="@editContext" OnValidSubmit="HandleSubmit" OnInvalidSubmit="OnInValidSubmit">
+            <DataAnnotationsValidator />
+
+            <div class="form-container gap-4 job-form">
+                <MudGrid>
+                    <MudItem xs="12" sm="6">
+                        <div class="form-group">
+                            <label class="form-label">Name</label>
+                            <MudTextField @bind-Value="Input.Name"
+                                         
+                                          Error="Input.NameError"
+                                          TextChanged="@(() => OnTextChanged("Name", Input.Name))"
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense"
+                                          Immediate="true"
+                                          MaxLength="200"
+                                          Class="w-100"
+                                          Placeholder="Enter name" />
+                            @if (Input.NameError)
+                            {
+                                <ValidationMessage For="() => Input.Name" class="text-danger pt-1" />
+                            }
+                        </div>
+                    </MudItem>
+
+                    <MudItem xs="12" sm="6">
+                        <div class="form-group">
+                            <label class="form-label">Type</label>
+                            <MudSelect T="bool?" Value="@Input.IsProject" 
+                                       ValueChanged="@(v => OnIsProjectChanged(v))"
+                                       Class="w-100"
+                                       Variant="Variant.Outlined" Margin="Margin.Dense">
+                                <MudSelectItem T="bool?" Value="@(false)">Job</MudSelectItem>
+                                <MudSelectItem T="bool?" Value="@(true)">Project</MudSelectItem>
+                            </MudSelect>
+                        </div>
+                    </MudItem>
+                     <MudItem xs="12" sm="12">
+                    <div class="form-group">
+                        <label class="form-label">Description</label>
+                        <MudTextField @bind-Value="Input.Description"
+                                      Error="Input.DescriptionError"
+                                     
+                                      TextChanged="@(() => OnTextChanged("Description", Input.Description))"
+                                      Variant="Variant.Outlined"     
+                                      Immediate="true"
+                                      Lines="3"
+                                      Class="w-100"
+                                      Placeholder="Enter description"
+                                      Text="@Input.Description" />
+                        @if (Input.DescriptionError)
+                        {
+                            <ValidationMessage For="() => Input.Description" class="text-danger pt-1" />
+                        }
+                    </div>
+                    </MudItem>
+                </MudGrid>
+               
+            </div>
+
+            <div class="d-flex justify-right gap-2 mt-4">
+                <MudButton Variant="Variant.Outlined" OnClick="HandleCancel">Cancel</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" ButtonType="ButtonType.Submit" Disabled="@(!isSaveEnabled)">Save</MudButton>
+            </div>
+        </EditForm>
+
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; }
+
+    [Parameter]
+    public JobDTO Input { get; set; } = new();
+    [Parameter]
+    public string action { get; set; }
+    [Parameter]
+    public bool? isProject { get; set; }
+
+    private bool hasUnsavedChanges = false;
+    bool success = false;
+    bool isSaveEnabled = false;
+    private JobDTO initialSnapshot;
+
+    protected override void OnInitialized()
+    {
+
+        editContext = new EditContext(Input);
+        messageStore = new(editContext);
+        initialSnapshot = new JobDTO();
+        initialSnapshot = Helper.CopyProperties(Input, initialSnapshot);
+
+        if (action.Contains("Edit", StringComparison.OrdinalIgnoreCase) && Input.IsProject == null)
+        {
+            Input.IsProject = false;
+        }
+        if(isProject != null && isProject == true)
+        {
+            Input.IsProject = true;
+        }
+
+        isSaveEnabled = false;
+    }
+
+
+    private void OnInValidSubmit(EditContext editContext)
+    {
+        success = false;
+        OnInValidSubmit(editContext, typeof(JobDTO), Input);
+    }
+    private void OnTextChanged(string fieldName, string? value)
+    {
+        HandleTextChanged(
+                      Input,
+                      fieldName,
+                      value,
+                      initialSnapshot,
+                      editContext,
+                      action ?? string.Empty,
+                      enabled => isSaveEnabled = enabled,
+                      hasChanges => hasUnsavedChanges = hasChanges
+        );
+        StateHasChanged();
+    }
+
+    private ValueTask OnLocationChanging(LocationChangingContext context)
+    {
+        if (hasUnsavedChanges)
+        {
+            context.PreventNavigation();
+        }
+
+        return ValueTask.CompletedTask;
+    }
+    private void OnIsProjectChanged(bool? value)
+    {
+        Input.IsProject = value; 
+
+        HandleFieldChange(
+                   action,
+                   Input,
+                   initialSnapshot,
+                   editContext,
+                   nameof(Input.IsProject)
+       );
+        hasUnsavedChanges = editContext.IsModified();
+        var check = editContext.Validate();
+        isSaveEnabled = check;
+
+        StateHasChanged();
+    }
+
+
+    private async Task HandleSubmit()
+    {
+        if (editContext == null)
+        {
+            return;
+        }
+        var isValid = editContext.Validate();
+
+        if (!isValid)
+        {
+            success = false;
+            isSaveEnabled = false;
+            return;
+        }
+        ClearCustomError();
+        // TODO: Call API to update or create job
+        success = true;
+        isSaveEnabled = true;
+        if (action.Contains("Add", StringComparison.OrdinalIgnoreCase))
+        {
+            await AddJob(editContext);
+
+        }
+        else if (action.Contains("Edit", StringComparison.OrdinalIgnoreCase))
+        {
+            await UpdateJob(editContext);
+        }
+    }
+    private async Task AddJob(EditContext editContext)
+    {
+        BaseResponse response = await jobService.AddAsync(Input);
+
+        if (response.StatusCode == 400)
+        {
+            var message = response.Message?.ToString();
+            if (!string.IsNullOrEmpty(response.Message.ToString()) && response.Message.ToString().Contains(Constants.DUPLICATE_DATA))
+            {
+                success = false;
+                var newMessage = message.Replace(Constants.DUPLICATE_DATA, " Duplicate value!");
+
+                SetCustomError(() => Input.Name, newMessage);
+                Input.NameError = true;
+                isSaveEnabled = false;
+                StateHasChanged();
+                return;
+            }
+
+        }
+        if (response.StatusCode.Equals(500))
+        {
+
+            success = false;
+            var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure(response.Message.ToString()));
+            return;
+        }
+        if (response.StatusCode.Equals(200))
+        {
+
+            success = true;
+            var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateSuccessful("New Job has been created.", "Success!"));
+            MudDialog?.Close(DialogResult.Ok(true));
+            return;
+        }
+
+    }
+    private async Task UpdateJob(EditContext editContext)
+    {
+     
+        BaseResponse response = await jobService.UpdateAsync(Input, Input.Id);
+
+        if (response.StatusCode != 200)
+        {
+            if (!string.IsNullOrEmpty(response.Message.ToString()))
+            {
+
+                var errorMessages = response.Message.ToString();
+
+                if (errorMessages.Contains(Constants.NOT_FOUND_DATA))
+                {
+          
+
+                    success = false;
+                    var newMessage = errorMessages.Replace(Constants.NOT_FOUND_DATA, " NOT FOUND value!");
+
+                    SetCustomError(() => Input.Name, newMessage);
+                    Input.NameError = true;
+                    isSaveEnabled = false;
+                    StateHasChanged();
+                    return;
+                  
+                }
+                if (errorMessages.Contains(Constants.DUPLICATE_DATA))
+                {
+                    success = false;
+                    var newMessage = errorMessages.Replace(Constants.DUPLICATE_DATA, " Duplicate value!");
+
+                    SetCustomError(() => Input.Name, newMessage);
+                    Input.NameError = true;
+                    isSaveEnabled = false;
+                    StateHasChanged();
+                    return;
+                }
+                success = false;
+                isSaveEnabled = false;
+                StateHasChanged();
+                return;
+            }
+
+        }
+        if (response.StatusCode.Equals(500))
+        {
+
+            success = true;
+            var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure("A system error has occurred. We are working to resolve it as soon as possible.", "Error!"));
+            MudDialog.Cancel();
+        }
+        if (response.StatusCode.Equals(200))
+        {
+            success = true;
+            var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateSuccessful("New vessel information has been updated."));
+            MudDialog?.Close(DialogResult.Ok(true));
+        }
+       
+    }
+    private async Task HandleCancel()
+    {
+        if (hasUnsavedChanges)
+        {
+            var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_Error_UnsaveChange);
+            if (confirm?.Canceled == true) return;
+        }
+        MudDialog.Cancel();
+    }
+ 
+}

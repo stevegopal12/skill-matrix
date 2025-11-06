@@ -1,0 +1,37 @@
+@using SkillMapping.Client.Services.Employee
+@using SkillMapping.Shared.DTOs.Employees
+@inject IEmployeeService EmployeeService
+
+<div class="flex-grow-1 position-relative">
+    <div class="input-group">
+        <MudTextField @bind-Value="searchTerm"
+                     Placeholder="@SearchLabel"
+                     Variant="Variant.Outlined"
+                     Class="w-100 m-0"
+                     Style="height: 40px;"
+                     Adornment="Adornment.End"
+                     AdornmentIcon="@Icons.Material.Filled.Search"
+                     AdornmentText=""
+                     OnAdornmentClick="OnSearchClick" />
+    </div>
+</div>
+
+@code {
+    // Search functionality
+    private string searchTerm = string.Empty;
+
+    // Parameters for customization
+    [Parameter]
+    public string SearchLabel { get; set; } = "Search";
+
+    // Event callback for when search is performed
+    [Parameter]
+    public EventCallback<string> OnSearch { get; set; }
+
+    // Search method
+    private async Task OnSearchClick()
+    {
+        // Always invoke search, even with empty input (to clear filters)
+        await OnSearch.InvokeAsync(searchTerm ?? string.Empty);
+    }
+}

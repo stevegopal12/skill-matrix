@@ -1,0 +1,80 @@
+﻿@using SkillMapping.Client.Pages
+@implements IDisposable
+
+@inherits PageBase
+
+<div class="horizontal-nav pt-3">
+    <MudNavMenu Class="horizontal-nav__menu container" DisableRipple="true">
+        <MudNavLink OnClick="@(() => NavigateTo("/"))" Class="@GetNavLinkClass("/")">
+            Dashboard
+        </MudNavLink>
+        <MudNavLink OnClick="@(() => NavigateTo("/talents"))" Class="@GetNavLinkClass("/talents")">
+            Talents
+        </MudNavLink>
+        <MudNavLink OnClick="@(() => NavigateTo("/manage-skills"))" Class="@GetNavLinkClass("/manage-skills")">
+            Manage Skills
+        </MudNavLink>
+        <MudNavLink OnClick="@(() => NavigateTo("/gap-analysis"))" Class="@GetNavLinkClass("/gap-analysis")">
+            Gap Analysis
+        </MudNavLink>
+        <MudNavLink OnClick="@(() => NavigateTo("/leaderboard"))" Class="@GetNavLinkClass("/leaderboard")">
+            Leaderboard
+        </MudNavLink>
+
+        <MudMenu Label="Master Data Management" Color="Color.Primary" Size="Size.Large" Variant="Variant.Filled">
+            <MudNavLink OnClick="@(() => NavigateTo("/jobs"))" Class="@GetNavLinkClass("/jobs")">
+                Jobs
+            </MudNavLink>
+            <MudNavLink OnClick="@(() => NavigateTo("/projects"))" Class="@GetNavLinkClass("/projects")">
+                Projects
+            </MudNavLink>
+            <MudNavLink OnClick="@(() => NavigateTo("/master-data"))" Class="@GetNavLinkClass("/master-data")">
+                Master Data
+            </MudNavLink>
+            <MudNavLink OnClick="@(() => NavigateTo("/skills"))" Class="@GetNavLinkClass("/skills")">
+                Skills
+            </MudNavLink>
+            <MudNavLink OnClick="@(() => NavigateTo("/employees"))" Class="@GetNavLinkClass("/employees")">
+                Employees
+            </MudNavLink>
+            <MudNavLink OnClick="@(() => NavigateTo("/skill-required"))" Class="@GetNavLinkClass("/skill-required")">
+                Skill Required
+            </MudNavLink>
+            <MudNavLink OnClick="@(() => NavigateTo("/skill-requests"))" Class="@GetNavLinkClass("/skill-requests")">
+                Skill Requests
+            </MudNavLink>
+        </MudMenu>
+    </MudNavMenu>
+</div>
+
+@code {
+    private string? currentUrl;
+
+    protected override void OnInitialized()
+    {
+        currentUrl = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+        NavigationManager.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        currentUrl = NavigationManager.ToBaseRelativePath(e.Location);
+        StateHasChanged();
+    }
+
+    private void NavigateTo(string url)
+    {
+        NavigationManager.NavigateTo(url, true);
+    }
+
+    private string GetNavLinkClass(string href)
+    {
+        var isActive = currentUrl?.Equals(href.TrimStart('/'), StringComparison.OrdinalIgnoreCase) == true;
+        return isActive ? "nav-link--active" : "nav-link--inactive";
+    }
+
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= OnLocationChanged;
+    }
+}

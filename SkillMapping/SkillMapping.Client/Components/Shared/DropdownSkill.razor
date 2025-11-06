@@ -1,0 +1,101 @@
+﻿@using SkillMapping.Client.Pages
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.Services.UserSetting
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Shared.DTOs.MasterData
+@using SkillMapping.Shared.Enums
+
+@inject SkillStateService SkillState
+@inject ISkillService skillService
+@inherits PageBase
+
+<div class="dropdown-wrapper">
+    <select id="js-select2-skill" @bind="@SkillState.Id" data-value="@SkillState.Id">
+        @if (ShowAllSkillsOption)
+        {
+            <option value="@Guid.Empty">All Skills</option> @* All option only for Explore Teams *@
+        }
+        else
+        {
+            <option></option>
+        }
+        @if (skillDTOs != null)
+        {
+            @foreach (var item in skillDTOs)
+            {
+                <option value="@item.SkillId" selected="@(SkillState.Id.Equals(item.SkillId) ? "selected" : null)">
+                    @item.SkillName
+                </option>
+            }
+        }
+    </select>
+</div>
+
+<link rel="stylesheet" href="/vendors/select2/select2.css" />
+<script src="/vendors/select2/select2.min.js"></script>
+<script src="/js/select2-input.js"></script>
+
+@code {
+    [Parameter]
+    public bool ShowAllSkillsOption { get; set; } = false; // Default to false, only true for Explore Teams
+
+    private IEnumerable<SkillDTO>? skillDTOs;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var skills = await skillService.GetAllExceptIsDeletedAsync();
+        if (skills != null)
+        {
+            skillDTOs = skills;
+        }
+
+        // Set default value to "All Skills" (empty Guid) only if ShowAllSkillsOption is true
+        if (ShowAllSkillsOption)
+        {
+            SkillState.Id = Guid.Empty;
+        }
+
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // var dotNetReference = DotNetObjectReference.Create(this);
+            // await JSRuntime.InvokeVoidAsync("initDotNetObject", dotNetReference);
+            var dotNetReference = DotNetObjectReference.Create(this);
+            await JSRuntime.InvokeVoidAsync("initDotNetObjectWithKey", "skill", dotNetReference);
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+    [JSInvokable("UpdateSelectedSkill")]
+    public async void UpdateSelectedSkill(string value)
+    {
+        if (!string.IsNullOrEmpty(value))
+        {
+            if (Guid.TryParse(value, out Guid skillId))
+            {
+                SkillState.Id = skillId;
+                StateHasChanged();
+            }
+            else
+            {
+                Console.WriteLine("Invalid Skill ID format.");
+            }
+        }
+        else
+        {
+            // Handle "All" selection - set to empty Guid only if ShowAllSkillsOption is true
+            if (ShowAllSkillsOption)
+            {
+                SkillState.Id = Guid.Empty;
+                StateHasChanged();
+            }
+        }
+    }
+
+
+}

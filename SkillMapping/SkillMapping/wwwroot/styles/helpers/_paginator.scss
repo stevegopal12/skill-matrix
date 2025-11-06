@@ -1,0 +1,26 @@
+.p-paginator {
+  padding-bottom: 1em;
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+
+  .p-paginator-first, 
+  .p-paginator-prev, 
+  .p-paginator-next, 
+  .p-paginator-last {
+    width: 2.357rem;
+  }
+
+  .p-paginator-pages {
+    display: flex;
+  }
+
+  .mud-button-outlined{
+      border: none;
+  }
+  .mud-pagination-outlined .mud-pagination-item-selected .mud-button-outlined-info {
+      border: 1px solid var(--mud-palette-info);
+  }
+
+}

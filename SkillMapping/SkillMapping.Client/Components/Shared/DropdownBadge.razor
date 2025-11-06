@@ -1,0 +1,64 @@
+@using SkillMapping.Client.Pages
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Shared.DTOs.MasterData
+@using Microsoft.JSInterop
+
+@inject BadgeStateService BadgeState
+@inject IBadgeService badgeService
+@inherits PageBase
+
+<div class="dropdown-wrapper">
+    <select id="js-select2-badge" @bind="@BadgeState.Id" data-value="@BadgeState.Id">
+        <option></option>
+        @if (badgeDTOs != null)
+        {
+            @foreach (var item in badgeDTOs)
+            {
+                <option value="@item.Id" selected="@(BadgeState.Id.Equals(item.Id) ? "selected" : null)">
+                    @item.Name
+                </option>
+            }
+        }
+    </select>
+</div>
+
+<link rel="stylesheet" href="/vendors/select2/select2.css" />
+<script src="/vendors/select2/select2.min.js"></script>
+<script src="/js/select2-input.js"></script>
+
+@code {
+    private IEnumerable<BadgeDTO>? badgeDTOs;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var badges = await badgeService.GetAllExceptIsDeletedAsync();
+        if (badges != null)
+        {
+            badgeDTOs = badges;
+        }
+        isLoading = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            var dotNetReference = DotNetObjectReference.Create(this);
+            await JSRuntime.InvokeVoidAsync("initDotNetObjectWithKey", "badge", dotNetReference);
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    [JSInvokable]
+    public Task UpdateSelectedBadge(string value)
+    {
+        if (Guid.TryParse(value, out Guid badgeId))
+        {
+            BadgeState.Id = badgeId;
+        }
+        return Task.CompletedTask;
+    }
+}

@@ -1,0 +1,89 @@
+﻿@using SkillMapping.Client.Pages
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.Services.UserSetting
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Shared.DTOs.MasterData
+@using SkillMapping.Shared.Enums
+
+@inject IMasterDataService _aGMasterDataService
+@inject IUserSettingService _userSettingService
+@inject SkillLevelStateService SkillLevelState
+@inherits PageBase
+
+<div class="dropdown-wrapper">
+    <select id="js-select2-skill-level" @bind="@SkillLevelState.Id" data-value="@SkillLevelState.Id">
+        @if (defultValue == true)
+        {
+            <option value="@Guid.Empty">-- Select Skill Level --</option>   @* Empty option for placeholder *@
+        }
+        else
+        {
+            <option></option>
+        }
+
+        @if (skillLevelDTOs != null)
+        {
+            @foreach (var item in skillLevelDTOs)
+            {
+                <option value="@item.Id" selected="@(SkillLevelState.Id.Equals(item.Id) ? "selected" : null)">
+                    @item.DisplayValue
+                </option>
+            }
+        }
+    </select>
+</div>
+
+<link rel="stylesheet" href="/vendors/select2/select2.css" />
+<script src="/vendors/select2/select2.min.js"></script>
+<script src="/js/select2-input.js"></script>
+
+@code {
+    [Parameter]
+    public bool? defultValue { get; set; } = false;
+    private IEnumerable<MasterDataDTO>? skillLevelDTOs;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Load MasterData with Type = 2 (Level)
+        var allMasterData = await _aGMasterDataService.GetAllExceptIsDeletedAsync();
+        if (allMasterData != null)
+        {
+            skillLevelDTOs = allMasterData.Where(x => x.Type == (int)MasterDataType.SkillLevel);
+        }
+
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // var dotNetReference = DotNetObjectReference.Create(this);
+            // await JSRuntime.InvokeVoidAsync("initDotNetObject", dotNetReference);
+            var dotNetReference = DotNetObjectReference.Create(this);
+            await JSRuntime.InvokeVoidAsync("initDotNetObjectWithKey", "skillLevel", dotNetReference);
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    [JSInvokable("UpdateSelectedSkillLevel")]
+    public async void UpdateSelectedCategory(string value)
+    {
+        if (!string.IsNullOrEmpty(value))
+        {
+            if (Guid.TryParse(value, out Guid categoryId))
+            {
+                SkillLevelState.Id = categoryId;
+                StateHasChanged();
+            }
+            else
+            {
+                Console.WriteLine("Invalid Category ID format.");
+            }
+        }
+    }
+
+
+}

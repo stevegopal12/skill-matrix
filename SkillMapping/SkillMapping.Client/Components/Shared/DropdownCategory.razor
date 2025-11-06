@@ -1,0 +1,88 @@
+@using SkillMapping.Client.Pages
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.Services.UserSetting
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Shared.DTOs.MasterData
+@using SkillMapping.Shared.Enums
+
+@inject IMasterDataService _aGMasterDataService
+@inject IUserSettingService _userSettingService
+@inject CategoryStateService CategoryState
+@inherits PageBase
+
+<div class="dropdown-wrapper">
+    <select id="js-select2-category" @bind="@CategoryState.Id" data-value="@CategoryState.Id">
+        @if (defultValue == true)
+        {
+            <option value="@Guid.Empty">-- Select Category --</option>   @* Empty option for placeholder *@
+        }
+        else
+        {
+            <option></option>
+        }
+
+        @if (categoryDTOs != null)
+        {
+            @foreach (var category in categoryDTOs)
+            {
+                <option value="@category.Id" selected="@(CategoryState.Id.Equals(category.Id) ? "selected" : null)">
+                    @category.DisplayValue
+                </option>
+            }
+        }
+    </select>
+</div>
+
+<link rel="stylesheet" href="/vendors/select2/select2.css" />
+<script src="/vendors/select2/select2.min.js"></script>
+<script src="/js/select2-input.js"></script>
+
+@code {
+    [Parameter]
+    public bool? defultValue { get; set; } = false;
+    private IEnumerable<MasterDataDTO>? categoryDTOs;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var allMasterData = await _aGMasterDataService.GetAllByTypeAsync((int)MasterDataType.Category);
+        if (allMasterData != null)
+        {
+            categoryDTOs = allMasterData;
+        }
+
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // var dotNetReference = DotNetObjectReference.Create(this);
+            // await JSRuntime.InvokeVoidAsync("initDotNetObject", dotNetReference);
+            var dotNetReference = DotNetObjectReference.Create(this);
+            await JSRuntime.InvokeVoidAsync("initDotNetObjectWithKey", "category", dotNetReference);
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+    
+    [JSInvokable("UpdateSelectedCategory")]
+    public async void UpdateSelectedCategory(string value)
+    {
+        if (!string.IsNullOrEmpty(value))
+        {
+            if (Guid.TryParse(value, out Guid categoryId))
+            {
+                CategoryState.Id = categoryId;
+                StateHasChanged();
+            }
+            else
+            {
+                Console.WriteLine("Invalid Category ID format.");
+            }
+        }
+    }
+
+    
+}

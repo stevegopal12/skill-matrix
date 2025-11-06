@@ -1,0 +1,18 @@
+Add Migration
+1- Install package: Install-Package EntityFramework
+2- Enable migration: EntityFrameworkCore\Enable-Migrations -context <contextname> -Verbose
+3- Add a migration: EntityFrameworkCore\Add-Migration <migration-name> -context <contextname>
+4- Generate sql script from Entity: Script-Migration 
+5- Update database: EntityFrameworkCore\Update-Database
+
+---
+Reverting Migration
+1- EntityFrameworkCore\Update-Database <migration-name>
+2- Remove <migration-name> file
+3- Remove a Migration: EntityFrameworkCore\Remove-Migration
+
+ApplicationDbContext
+
+Fix an error enable-migration C# using Visual Studio 2022: 
+	https://stackoverflow.com/a/74564442
+	https://stackoverflow.com/questions/71314898/no-migrations-configuration-type-was-found-in-the-assembly-projectname

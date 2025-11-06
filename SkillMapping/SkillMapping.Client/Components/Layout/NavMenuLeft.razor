@@ -1,0 +1,354 @@
+@using SkillMapping.Client.Components.Popup
+@using SkillMapping.Client.Helper
+@using SkillMapping.Client.Pages
+@* @using SkillMapping.Client.Services.Authorize *@
+@using SkillMapping.Shared.DTOs.Paging
+@using SkillMapping.Shared.Enums
+@using SkillMapping.Client.SharedState
+@implements IDisposable
+@* @inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IAzureADService azureADService
+@inject ILogger<NavMenu> logger *@
+@* @inject UnsavedChangesState unsavedChangesState; *@
+@inherits PageBase
+
+
+<MudDrawer @bind-Open="_drawerOpen" Elevation="1" Class="sidebar sidebar--custom" Variant="DrawerVariant.Mini">
+    <MudDrawerHeader>
+        <MudLink Class="ml-3 nav-logo" @onmouseover="OnSidebarMouseOver" @onmouseleave="HandleMouseLeave">
+            <img src="@(_drawerOpen ? "/images/Logo-light.png" : "/images/SVG/The_Logo.svg")" width="@(_drawerOpen ? "200px" : "unset")" alt="" />
+        </MudLink>
+        @if (_drawerOpen)
+        {
+            <MudIconButton @onmouseover="() => isCollapseHover = true" @onmouseleave="() => isCollapseHover = false" Class="collapse-menu-icon" Color="Color.Inherit" Edge="Edge.End" OnClick="@((e) => ToggleDrawer())">
+                <img src="@(isCollapseHover ? "images/SVG/i-collapse-left-hover.svg" : "images/SVG/i-collapse-left.svg")" alt="icon" style="width:100%; height:100%;" />
+            </MudIconButton>
+        }
+    </MudDrawerHeader>
+    <div class="sidebar__wrap-slider" @onmouseover="OnSidebarMouseOver" @onmouseleave="HandleMouseLeave">
+
+        @if (!_isShowSeccondMenu && _drawerOpen)
+        {
+            <div class="menu_slide_tab">
+                <div @onclick="() => SwitchTab(0)" @onmouseover="() => OnMenuSidebarMouseOver(0)" class="@(activeTabIndex == 0 ? "slide_tab__active" : "")">
+                    <MudIconButton OnClick="() => SwitchTab(0)">
+                        <img src="images/SVG/Active.svg" alt="Active" />
+                    </MudIconButton>
+                    <MudText Typo="Typo.body2" Class="d-inline">Main</MudText>
+                </div>
+                <div @onclick="() => SwitchTab(1)" @onmouseover="() => OnMenuSidebarMouseOver(1)" class="@(activeTabIndex == 1 ? "slide_tab__active text-nowrap" : "text-nowrap")">
+                    <MudIconButton OnClick="() => SwitchTab(1)">
+                        <img src="images/SVG/Default.svg" alt="Default" />
+                    </MudIconButton>
+                    <MudText Typo="Typo.body2" Class="d-inline">Administrative</MudText>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="slide_tab">
+                <div class="@(activeTabIndex == 0 ? "slide_tab__active" : "")">
+                    <MudIconButton OnClick="() => SwitchTab(0)">
+                        <img src="images/SVG/Active.svg" alt="Active" />
+                    </MudIconButton>
+                </div>
+                <div class="@(activeTabIndex == 1 ? "slide_tab__active" : "")">
+                    <MudIconButton OnClick="() => SwitchTab(1)">
+                        <img src="images/SVG/Default.svg" alt="Default" />
+                    </MudIconButton>
+                </div>
+            </div>
+        }
+        @if (_isShowSeccondMenu && _drawerOpen)
+        {
+            <div class="slide_menu">
+
+                <div class="slide_menu__title">
+                    @if (activeTabIndex == 0)
+                    {
+                        <span>Dashboard</span>
+                    }
+                    else if (activeTabIndex == 1)
+                    {
+                        <span>Administrative</span>
+                    }
+                </div>
+                <MudNavMenu Class="sidebar__nav" Color="Color.Info" Bordered="true" Style="flex:1;">
+                     @if (activeTabIndex == 0)
+                     {
+                         @* Main Navigation *@
+                         <MudNavGroup Title="Main Navigation" @onclick="() => NavGroupClicked(0)" @bind-Expanded=MudGroupExpended[0] Class="sidebar__nav__group" ExpandIcon="@Icons.Material.Rounded.ExpandMore">
+                            @NavItem("/", "Dashboard")
+                             @NavItem("/talents", "Talents")
+                             @NavItem("/manage-skills", "Manage Skills")
+                             @NavItem("/gap-analysis", "Gap Analysis")
+                             @NavItem("/gamification", "Gamification ")
+                         </MudNavGroup>
+                     }
+                     else if (activeTabIndex == 1)
+                     {
+                         @* Administrative *@
+                         <MudNavGroup Title="Management" @onclick="() => NavGroupClicked(1)" @bind-Expanded=MudGroupExpended[1] Class="sidebar__nav__group" ExpandIcon="@Icons.Material.Rounded.ExpandMore">
+                             @NavItem("/jobs", "Jobs")
+                             @NavItem("/projects", "Project")
+                             @NavItem("/badges", "Badges")
+                             @NavItem("/quests", "Quests")
+                             @NavItem("/employees", "Employees")
+                             @NavItem("/skills", "Skills")
+                             @NavItem("/leaderboard", "Leaderboard")
+                             @NavItem("/master-data", "Master Data")
+                             @NavItem("/skill-required", "Skill Required")
+                             @NavItem("/skill-requests", "Skill Requests")
+                         </MudNavGroup>
+                     }
+                </MudNavMenu>
+            </div>
+        }
+        
+        <AuthorizeView>
+            @* TODO *@
+            <form action="/internal/api/azureAD/logout" method="post" id="logoutForm">
+                <AntiforgeryToken />
+                <input type="hidden" name="ReturnUrl" value="@currentUrl" />
+            </form>
+            <div class="sidebar__logout" @onclick="Logout">
+                <img src="images/SVG/Log-Out.svg" alt="Logout" />
+                @if (_drawerOpen)
+                {
+                    <span class="pl-2">Log Out</span>
+                }
+            </div>
+        </AuthorizeView>
+    </div>
+</MudDrawer>
+
+@code {
+
+    private int activeTabIndex = 0;
+    private string? currentUrl;
+    private bool isCollapseHover = false;
+
+    private ClaimHelper? _claimHelper;
+
+
+    private class MenuItemData
+    {
+        public string Href { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string ActiveClass { get; set; } = "";
+    }
+
+    private bool[] MudGroupExpended = new bool[5]; // boolarray size = amount of MudNavGroupitems
+    private int indexExpended = -1;
+    private bool _drawerOpen = true;
+    private bool _isShowSeccondMenu = true;
+
+    protected override void OnInitialized()
+    {
+        currentUrl = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+        NavigationManager.LocationChanged += OnLocationChanged;
+        @* unsavedChangesState.OnStateChanged += () =>
+        {
+            StateHasChanged();
+        }; *@
+        UpdateExpandedState();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        @* _claimHelper = new ClaimHelper(AuthenticationStateProvider); *@
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        currentUrl = NavigationManager.ToBaseRelativePath(e.Location);
+        UpdateExpandedState();
+        var currentUri = new Uri(e.Location).AbsolutePath;
+        //User
+        if (!currentUri.Contains("/quests") && !currentUri.Contains("/badges") && !currentUri.Contains("/gamification") && !currentUri.Contains("/talents") && !currentUri.Contains("/manage-skills") && !currentUri.Contains("/gap-analysis") && !currentUri.Contains("/jobs") && !currentUri.Contains("/projects") && !currentUri.Contains("/master-data") && !currentUri.Contains("/skills") && !currentUri.Contains("/employees") && !currentUri.Contains("/skill-required") && !currentUri.Contains("/skill-requests"))
+        {
+            CloseAllNavGroups();
+        }
+        StateHasChanged();
+    }
+
+    private string activeNavLink(string url)
+    {
+        var currentUri = NavigationManager.Uri;
+        
+        // Special case for Dashboard (root path)
+        if (url == "/")
+        {
+            return currentUri == "/" || currentUri.EndsWith("/") ? "active" : "";
+        }
+        
+        // For other URLs, check if current URI contains the URL path
+        return currentUri.Contains(url) ? "active" : "";
+    }
+
+    private RenderFragment NavItem(string url, string name) => 
+    @<div class="mud-nav-item">
+        <a href="javascript:void(0);" class=@($"mud-nav-link mud-ripple {activeNavLink(url)}") onclick=@(() => NavigateUrl(url))>
+            <div class="mud-nav-link-text">@name</div>
+        </a>
+    </div>;
+
+    private void ToggleDrawer()
+    {
+        isCollapseHover = false;
+        _drawerOpen = !_drawerOpen;
+    }
+
+    private void SwitchTab(int idx)
+    {
+        activeTabIndex = idx;
+        _isShowSeccondMenu = true;
+        _drawerOpen = true;
+
+    }
+
+    private void OnSidebarMouseOver()
+    {
+        if (!_drawerOpen)
+        {
+            _drawerOpen = true;
+            if (!currentUrl.Contains("quests") && !currentUrl.Contains("badges") && !currentUrl.Contains("/gamification") && !currentUrl.Contains("talents") && !currentUrl.Contains("manage-skills") && !currentUrl.Contains("gap-analysis") && !currentUrl.Contains("jobs") && !currentUrl.Contains("projects") && !currentUrl.Contains("master-data") && !currentUrl.Contains("skills") && !currentUrl.Contains("employees") && !currentUrl.Contains("skill-required") && !currentUrl.Contains("skill-requests"))
+            {
+                _isShowSeccondMenu = false;
+            }
+        }
+
+    }
+
+    private void HandleMouseLeave()
+    {
+        if (!_isShowSeccondMenu && !currentUrl.Contains("quests") && !currentUrl.Contains("badges") && !currentUrl.Contains("gamification") && !currentUrl.Contains("manage-skills") && !currentUrl.Contains("gap-analysis") && !currentUrl.Contains("jobs") && !currentUrl.Contains("projects") && !currentUrl.Contains("master-data") && !currentUrl.Contains("skills") && !currentUrl.Contains("employees") && !currentUrl.Contains("skill-required") && !currentUrl.Contains("skill-requests") && !currentUrl.Contains("productivity"))
+        {
+            _drawerOpen = false;
+            activeTabIndex = 0;
+            StateHasChanged();
+        }
+    }
+
+    private void OnMenuSidebarMouseOver(int idx){
+        activeTabIndex = idx;
+    }
+
+    public void NavGroupClicked(int ArrayIndex)
+    {
+        indexExpended = ArrayIndex;
+        for (int i = 0; i < MudGroupExpended.Length; i++)
+        {
+            if (i != ArrayIndex)
+                MudGroupExpended[i] = false;
+        }
+
+    }
+    private void CloseAllNavGroups()
+    {
+        for (int i = 0; i < MudGroupExpended.Length; i++)
+        {
+            MudGroupExpended[i] = false;
+        }
+        StateHasChanged(); 
+    }
+    private string GetNavIcon(string baseIcon, string href)
+    {
+
+        var currentUri = NavigationManager.Uri.ToLower();
+
+        return currentUri.Contains(href.ToLower()) ? $"{baseIcon}-selected" : baseIcon;
+    }
+
+    private void UpdateExpandedState()
+    {
+        // Reset all expanded states
+        for (int i = 0; i < MudGroupExpended.Length; i++)
+        {
+            MudGroupExpended[i] = false;
+        }
+
+        // Set expanded state based on current URL
+        if (currentUrl.Contains("talents") || currentUrl.Contains("manage-skills") || currentUrl.Contains("gap-analysis") || currentUrl.Contains("gamification"))
+        {
+            // Main Navigation items
+            MudGroupExpended[0] = true;
+            SwitchTab(0);
+        }
+        else if (currentUrl.Contains("quests") || currentUrl.Contains("badges") || currentUrl.Contains("jobs") || currentUrl.Contains("projects") || currentUrl.Contains("master-data") || currentUrl.Contains("skills") || currentUrl.Contains("employees") || currentUrl.Contains("skill-required") || currentUrl.Contains("skill-requests"))
+        {
+            // Administrative items (Master Data Management + Administrative)
+            MudGroupExpended[1] = true;
+            SwitchTab(1);
+        }
+        else
+        {
+            // If it's just the root path (Dashboard), expand the first group
+            if (currentUrl == "/" || currentUrl == "")
+            {
+                MudGroupExpended[0] = true;
+                SwitchTab(0);
+            }
+            else
+            {
+                _drawerOpen = false;
+            }
+        }
+    }
+    
+    private async Task Logout()
+    {
+        @* DialogResult? resultDialog = null;
+
+        if (!unsavedChangesState.HaveUnsavedChanges)
+        {
+            await JSRuntime.InvokeVoidAsync("submitLogoutForm");
+        }
+        else
+        {
+            var dialogParameter = OpenDialogConstants.DynamicUnsavedChange("You have unsave changes. Are you sure you want to log\r\nout?", "Log Out", "Stay");
+            resultDialog = await OpenActionConfirmationPopupAsync(dialogParameter);
+            if (resultDialog != null && !resultDialog.Canceled)
+            {
+                await JSRuntime.InvokeVoidAsync("submitLogoutForm");
+            }
+        } *@
+    }
+
+    private async Task OnUnsavedChangeTrigger(string url)
+    {
+        @* DialogResult? resultDialog = null;
+        if (!unsavedChangesState.HaveUnsavedChanges)
+        {
+            NavigateUrl(url);
+        }
+        else
+        {
+            var dialogParameter = OpenDialogConstants.DynamicUnsavedChange("You have unsave changes. Are you sure you want to countinue?", "Yes", "No");
+            resultDialog = await OpenActionConfirmationPopupAsync(dialogParameter);
+            if (resultDialog != null && !resultDialog.Canceled)
+            {
+                NavigateUrl(url);
+            }
+        } *@
+    }
+
+    private void NavigateUrl(string url)
+    {
+        NavigationManager.NavigateTo(url, true);
+    }
+
+    private void NavigateTo(string url)
+    {
+        NavigationManager.NavigateTo(url, true);
+    }
+
+
+
+
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= OnLocationChanged;
+        @* unsavedChangesState.OnStateChanged -= () => StateHasChanged(); *@
+    }
+}

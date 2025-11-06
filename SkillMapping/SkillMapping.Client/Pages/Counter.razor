@@ -1,0 +1,126 @@
+﻿@page "/counter"
+
+@using SkillMapping.Client.Services
+@using SkillMapping.Shared.DTOs
+@inject IHttpClientFactory HttpClientFactory
+@inject HostingEnvironmentService HostingEnvironmentService
+@inject ILogger<Counter> Logger
+@* @rendermode InteractiveAuto *@
+@*  *@
+@rendermode @(new InteractiveWebAssemblyRenderMode(false))
+
+<PageTitle>Counter</PageTitle>
+@if (!isModuleLoaded)
+{
+    <p>Loading...</p>
+}
+else
+{
+    <h1>Counter</h1>
+    <h3>Render Mode: @Environ</h3>
+
+    <p role="status">Current count: @currentCount</p>
+
+    <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="IncrementCount">Click me</MudButton>
+
+    <AuthorizeView>
+        <p>@Username is authorised</p>
+        <button class="btn btn-secondary" @onclick="DifferentPing">Auth Ping</button>
+        <ul>
+            @{
+                foreach (var item in pings)
+                {
+                    <li>@item</li>
+                }
+            }
+        </ul>
+    </AuthorizeView>
+    <AuthorizeView Roles="Admin">
+        <p>Admin Role Unlocks Authorized Ping Data:</p>
+        <ul>
+            @{
+                foreach (var item in pings)
+                {
+                    <li>@item</li>
+                }
+            }
+        </ul>
+    </AuthorizeView>
+}
+
+
+@code {
+
+    private int currentCount = 0;
+
+    private bool isModuleLoaded = false;
+    private HttpClient client = default!;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? authenticationState { get; set; }
+
+    private string Username = "";
+    private string Environ = "";
+    private List<string> pings = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        client = HttpClientFactory.CreateClient("API");
+
+        if (authenticationState is not null)
+        {
+            var state = await authenticationState;
+            Username = state?.User?.Identity?.Name ?? string.Empty;
+            pings = new List<string>();
+
+            // await SayHello();
+        }
+
+        isModuleLoaded = true;
+        StateHasChanged();
+        await base.OnInitializedAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            
+        }
+    }
+
+    private void IncrementCount()
+    {
+        currentCount++;
+    }
+
+    private async Task SayHello()
+    {        
+        Environ = HostingEnvironmentService.EnvironmentName;
+
+        try
+        {
+            pings = await client.GetFromJsonAsync<List<string>>("api/Ping") ?? new List<string>();
+        }
+        catch (Exception exc)
+        {
+            // this is because I'm not an admin
+            Logger.LogError(exc, "Error in SayHello");
+            Environ = $"Auth Failure | {HostingEnvironmentService.EnvironmentName}";
+        }   
+    }
+
+    private async Task DifferentPing()
+    {
+        try
+        {
+            var result = await client.GetStringAsync("api/Pang");
+            pings.Add(result);
+            StateHasChanged();
+        }
+        catch (Exception exc)
+        {
+            Logger.LogError(exc, "Error in DifferentPing");
+        }
+    }
+}

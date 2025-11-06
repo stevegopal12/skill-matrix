@@ -1,0 +1,505 @@
+@using SkillMapping.Client.Services.UserProject
+@using SkillMapping.Shared.DTOs.Users
+@using SkillMapping.Shared.DTOs.UserProject
+@using SkillMapping.Shared.DTOs.Paging
+@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Client.Pages
+@using MudBlazor
+
+@inject IUserProjectService UserProjectService
+@inherits PageBase
+@implements IDisposable
+
+<MudDialog style="min-width: 900px; background-color: aliceblue; padding: 24px;">
+    <DialogContent>
+        <div class="d-flex flex-column gap-2" @onfocusin="HandleFocusIn" @onfocusout="HandleFocusOut">
+            <div class="d-flex justify-content-between align-items-center">
+                <MudText Typo="Typo.h6" Class="mb-2">
+                    Manage Users for Project: @ProjectName
+                </MudText>
+                <MudIconButton Icon="@Icons.Material.Filled.Close" OnClick="Cancel" Color="Color.Default" Size="Size.Small" />
+            </div>
+
+            <div class="user-selection-container" >
+                <MudText Typo="Typo.subtitle1" Class="mb-3" style="color: #495057; font-weight: 600;">
+                    <MudIcon Icon="@Icons.Material.Outlined.PersonAdd" Class="mr-2" style="color: #007bff;" />
+                    Select Employees to Add
+                </MudText>
+                
+                <!-- Select2 Container -->
+                <div class="select2-container" style="position: relative;">
+                    <input type="text" id="user-select2" class="form-control" tabindex="0" placeholder="Type to search employees..." />
+                </div>
+
+                <div class="d-flex justify-end gap-2" style="margin-top: 15px;">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="AddSelectedUsers" Disabled="@isLoading" 
+                            style="padding: 10px 25px; border-radius: 6px; font-weight: 600; text-transform: none; box-shadow: 0 2px 4px rgba(0,123,255,0.3);">
+                        @if (isLoading)
+                        {
+                            <MudProgressCircular Class="mr-2" Size="Size.Small" Indeterminate="true" />
+                        }
+                        <MudIcon Icon="@Icons.Material.Outlined.Add" Class="mr-2" />
+                        Add Selected Employees
+                    </MudButton>
+                </div>
+            </div>
+
+            <!-- Project Users Table -->
+            <div class="mt-2">
+                <MudText Typo="Typo.h6" Class="mb-3" style="color: #495057; font-weight: 600;">
+                    <MudIcon Icon="@Icons.Material.Outlined.Group" Class="mr-2" style="color: #28a745;" />
+                    Current Project Members
+                </MudText>
+                
+                @if (isLoadingUsers)
+                {
+                    <div class="d-flex justify-content-center">
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                    </div>
+                }
+                else if (projectUsers?.Any() == true)
+                {
+                    <MudTable Items="projectUsers" Dense="true" Hover="true" Bordered="false" Class="mud-custom-data-table">
+                        <HeaderContent>
+                            <MudTh>
+                                <MudTableSortLabel SortBy="(ProjectUserDetailDTO row) => row.UserName">Name</MudTableSortLabel>
+                            </MudTh>
+                            <MudTh>
+                                <MudTableSortLabel SortBy="(ProjectUserDetailDTO row) => row.Email">Email</MudTableSortLabel>
+                            </MudTh>
+                            <MudTh>
+                                <MudTableSortLabel SortBy="(ProjectUserDetailDTO row) => row.JobName">Job</MudTableSortLabel>
+                            </MudTh>
+                            <MudTh>
+                                <MudTableSortLabel SortBy="(ProjectUserDetailDTO row) => row.DepartmentName">Department</MudTableSortLabel>
+                            </MudTh>
+                            <MudTh>
+                                <MudTableSortLabel SortBy="(ProjectUserDetailDTO row) => row.AssignedDate">Assigned Date</MudTableSortLabel>
+                            </MudTh>
+                            <MudTh>Action</MudTh>
+                        </HeaderContent>
+
+                        <RowTemplate Context="row">
+                            <MudTd>@row.UserName</MudTd>
+                            <MudTd>@row.Email</MudTd>
+                            <MudTd>@row.JobName</MudTd>
+                            <MudTd>@row.DepartmentName</MudTd>
+                            <MudTd>@row.AssignedDate.ToString("dd/MM/yyyy")</MudTd>
+                            <MudTd>
+                                <MudIconButton OnClick="@(() => RemoveUserAction(row))" 
+                                              Icon="@Icons.Material.Outlined.Remove" 
+                                              Variant="Variant.Text" 
+                                              Color="Color.Error"
+                                              Title="Remove from project">
+                                </MudIconButton>
+                            </MudTd>
+                        </RowTemplate>
+
+                        <PagerContent>
+                            <div class="p-paginator pb-0">
+                                <div class="pagination-info">
+                                    @{
+                                        var firstItem = userTotalItems > 0 ? ((userCurrentPage - 1) * userPageSize + 1) : 0;
+                                        var lastItem = userTotalItems > 0 ? Math.Min(userCurrentPage * userPageSize, userTotalItems) : 0;
+                                    }
+                                    @if (userTotalItems == 0)
+                                    {
+                                        <span>Showing 0 of 0 entries</span>
+                                    }
+                                    else
+                                    {
+                                        <span>Showing @firstItem to @lastItem of @userTotalItems entries</span>
+                                    }
+                                </div>
+                                <MudPagination Rectangular="true" 
+                                              Variant="Variant.Outlined" 
+                                              SelectedChanged="UserPageChanged" 
+                                              BoundaryCount="4" 
+                                              Count="@userTotalPages" 
+                                              Color="Color.Info" />
+                            </div>
+                        </PagerContent>
+                    </MudTable>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" Class="text-muted">No users assigned to this project yet.</MudText>
+                }
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+<!-- Select2 CSS and JS -->
+<link rel="stylesheet" href="/vendors/select2/select2.css" />
+<script src="/vendors/select2/select2.min.js"></script>
+<script src="/js/select2-input.js"></script>
+
+@code {
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; }
+    [Parameter] public Guid ProjectId { get; set; }
+    [Parameter] public string ProjectName { get; set; } = string.Empty;
+
+    private bool isLoading = false;
+    private bool isLoadingUsers = false;
+    private List<Guid> selectedUserProfileIds = new List<Guid>();
+    
+    // Project Users Table variables
+    private IEnumerable<ProjectUserDetailDTO> projectUsers = new List<ProjectUserDetailDTO>();
+    private int userCurrentPage = 1;
+    private int userPageSize = 10;
+    private int userTotalItems = 0;
+    private int userTotalPages => (int)Math.Ceiling((double)userTotalItems / userPageSize);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // Wait a bit for scripts to load
+            await Task.Delay(200);
+            
+            // Load project users first
+            await LoadProjectUsers();
+            
+            // Initialize Select2 using the same pattern as DropdownCategory
+            var dotNetReference = DotNetObjectReference.Create(this);
+            await base.JSRuntime.InvokeVoidAsync("initDotNetObjectWithKey", "projectUser", dotNetReference);
+            await InitializeSelect2();
+            
+            // Prevent focus issues by ensuring proper focus management
+            await base.JSRuntime.InvokeVoidAsync("eval", @"
+                try {
+                    // Remove focus from any problematic elements
+                    if (document.activeElement) {
+                        document.activeElement.blur();
+                    }
+                    
+                    // Set focus to a safe element
+                    var safeElement = document.getElementById('user-select2');
+                    if (safeElement) {
+                        safeElement.focus();
+                    }
+                } catch(e) {
+                    console.log('Focus handling:', e);
+                }
+            ");
+        }
+    }
+
+    public new void Dispose()
+    {
+        try
+        {
+            base.JSRuntime.InvokeVoidAsync("disposeUserSelect2");
+        }
+        catch
+        {
+            // Ignore errors during disposal
+        }
+    }
+
+    private void HandleFocusIn(FocusEventArgs e)
+    {
+        // Handle focus in event
+        try
+        {
+            // Focus is entering, do nothing
+        }
+        catch
+        {
+            // Ignore focus errors
+        }
+    }
+
+    private void HandleFocusOut(FocusEventArgs e)
+    {
+        // Handle focus out event
+        try
+        {
+            // Focus is leaving, do nothing
+        }
+        catch
+        {
+            // Ignore focus errors
+        }
+    }
+
+    private async Task InitializeSelect2()
+    {
+        try
+        {
+            // Get current project user IDs to exclude from dropdown
+            var currentUserIds = projectUsers.Select(u => u.UserProfileId.ToString()).ToArray();
+            
+            // Check if the function exists
+            var functionExists = await base.JSRuntime.InvokeAsync<bool>("eval", "typeof window.initializeUserSelect2 === 'function'");
+            
+            if (functionExists)
+            {
+                await base.JSRuntime.InvokeVoidAsync("initializeUserSelect2", ProjectId.ToString(), currentUserIds);
+            }
+            else
+            {
+                Console.WriteLine("initializeUserSelect2 function not found, retrying...");
+                // Retry after a delay
+                await Task.Delay(500);
+                await InitializeSelect2();
+            }
+        }
+        catch (Exception ex)
+        {
+            // Handle error
+            Console.WriteLine($"Error initializing Select2: {ex.Message}");
+        }
+    }
+
+    private async Task AddSelectedUsers()
+    {
+        try
+        {
+            isLoading = true;
+            StateHasChanged();
+
+            // Get selected user IDs from Select2
+            var selectedUserIds = await base.JSRuntime.InvokeAsync<string[]>("getUserSelect2Values");
+            
+            Console.WriteLine($"Selected User IDs: {string.Join(", ", selectedUserIds ?? new string[0])}");
+            
+            if (selectedUserIds != null && selectedUserIds.Length > 0)
+            {
+                // Handle both array and comma-separated string cases
+                var allUserIds = new List<string>();
+                
+                foreach (var id in selectedUserIds)
+                {
+                    if (!string.IsNullOrWhiteSpace(id))
+                    {
+                        // Check if this ID contains commas (multiple GUIDs)
+                        if (id.Contains(','))
+                        {
+                            var splitIds = id.Split(',')
+                                .Select(s => s.Trim())
+                                .Where(s => !string.IsNullOrWhiteSpace(s));
+                            allUserIds.AddRange(splitIds);
+                        }
+                        else
+                        {
+                            allUserIds.Add(id.Trim());
+                        }
+                    }
+                }
+                
+                if (allUserIds.Count == 0)
+                {
+                    await OpenDialogErrorAsync("No valid user IDs found.");
+                    return;
+                }
+                
+                // Validate GUIDs and parse them
+                var validGuids = new List<Guid>();
+                var invalidIds = new List<string>();
+                
+                foreach (var id in allUserIds)
+                {
+                    if (Guid.TryParse(id, out var guid))
+                    {
+                        validGuids.Add(guid);
+                    }
+                    else
+                    {
+                        invalidIds.Add(id);
+                    }
+                }
+                
+                if (invalidIds.Any())
+                {
+                    await OpenDialogErrorAsync($"Invalid user IDs found: {string.Join(", ", invalidIds)}");
+                    return;
+                }
+                
+                if (validGuids.Count == 0)
+                {
+                    await OpenDialogErrorAsync("No valid GUIDs found.");
+                    return;
+                }
+                
+                var addUsersDto = new AddUsersToProjectDTO
+                {
+                    ProjectId = ProjectId,
+                    UserProfileIds = validGuids
+                };
+
+                var result = await UserProjectService.AddUsersToProjectAsync(addUsersDto);
+                
+                    if (result.StatusCode == 200)
+                    {
+                        await OpenDialogSuccessAsync("Employees added to project successfully!");
+                        // Clear the selection after successful add
+                        await base.JSRuntime.InvokeVoidAsync("clearUserSelect2");
+                        // Reload project users table
+                        await LoadProjectUsers();
+                        // Reinitialize Select2 with updated exclude list
+                        await InitializeSelect2();
+                    }
+                else
+                {
+                    await OpenDialogErrorAsync(result.Message?.ToString() ?? "Failed to add employees to project.");
+                }
+            }
+            else
+            {
+                await OpenDialogErrorAsync("Please select at least one employee.");
+            }
+        }
+        catch (Exception ex)
+        {
+            await OpenDialogErrorAsync($"Error adding employees: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private void Cancel()
+    {
+        MudDialog.Cancel();
+    }
+
+    private async Task LoadProjectUsers()
+    {
+        try
+        {
+            isLoadingUsers = true;
+            StateHasChanged();
+
+            var result = await UserProjectService.GetProjectUsersAsync(ProjectId, userCurrentPage, userPageSize);
+            
+            if (result != null)
+            {
+                projectUsers = result.Items ?? new List<ProjectUserDetailDTO>();
+                userTotalItems = result.TotalItems;
+            }
+            else
+            {
+                projectUsers = new List<ProjectUserDetailDTO>();
+                userTotalItems = 0;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading project users: {ex.Message}");
+            projectUsers = new List<ProjectUserDetailDTO>();
+            userTotalItems = 0;
+        }
+        finally
+        {
+            isLoadingUsers = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task UserPageChanged(int newPage)
+    {
+        userCurrentPage = newPage;
+        await LoadProjectUsers();
+    }
+
+    private async Task RemoveUserAction(ProjectUserDetailDTO user)
+    {
+        try
+        {
+            var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_ConfirmDelete("Are you sure you want to remove this user from the project?"));
+            if (confirm?.Canceled == true) return;
+
+            var result = await UserProjectService.RemoveUserFromProjectAsync(user.UserProfileId, ProjectId);
+            
+            if (result.StatusCode == 200)
+            {
+                await OpenDialogSuccessAsync("User removed from project successfully!");
+                // Reload project users table
+                await LoadProjectUsers();
+                // Reinitialize Select2 with updated exclude list
+                await InitializeSelect2();
+            }
+            else
+            {
+                await OpenDialogErrorAsync(result.Message?.ToString() ?? "Failed to remove user from project.");
+            }
+        }
+        catch (Exception ex)
+        {
+            await OpenDialogErrorAsync($"Error removing user: {ex.Message}");
+        }
+    }
+
+    private async Task OpenDialogSuccessAsync(string message)
+    {
+        var parameters = new DialogParameters<StatusPopup>
+        {
+            { "PopupType", "success" },
+            { "Subject", "Success!" },
+            { "Content", message },
+            { "ButtonCancelText", "OK" },
+            { "ButtonCancelStyle", "primary_filled" }
+        };
+        
+        await base.DialogService.ShowAsync<StatusPopup>("", parameters);
+    }
+
+    private async Task OpenDialogErrorAsync(string message)
+    {
+        var parameters = new DialogParameters<StatusPopup>
+        {
+            { "PopupType", "error" },
+            { "Subject", "Error" },
+            { "Content", message },
+            { "ButtonCancelText", "OK" },
+            { "ButtonCancelStyle", "primary_filled" }
+        };
+        
+        await base.DialogService.ShowAsync<StatusPopup>("", parameters);
+    }
+}
+
+<style>
+    .user-selection-container {
+        min-height: 100px;
+    }
+    
+    .select2-container {
+        width: 100% !important;
+        padding: 0!important;
+    }
+    
+    .select2-container .select2-selection--multiple {
+        min-height: 38px;
+        border: 1px solid #d4d4d8;
+        border-radius: 4px;
+    }
+    
+    .select2-container--default .select2-selection--multiple .select2-selection__choice {
+        background-color: #1976d2;
+        border: 1px solid #1565c0;
+        color: white;
+        border-radius: 4px;
+        padding: 2px 8px;
+    }
+    
+    .select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
+        color: white;
+        margin-right: 5px;
+    }
+    
+    .select2-container--default .select2-selection--multiple .select2-selection__choice__remove:hover {
+        color: #ffcccb;
+    }
+
+    .select2-container-multi .select2-choices .select2-search-choice {
+        line-height: 30px!important;
+        border: 1px solid #0d6efd!important;
+        background-color: #0d6efd29;
+        background-image: none!important;
+    }
+</style>

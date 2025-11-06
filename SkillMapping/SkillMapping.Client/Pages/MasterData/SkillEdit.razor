@@ -1,0 +1,311 @@
+﻿@using SkillMapping.Client.Components
+@using SkillMapping.Client.Components.Popup
+@using SkillMapping.Client.Services
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Shared.DTOs
+@using SkillMapping.Shared.DTOs.MasterData
+@using SkillMapping.Shared.Utilities
+@using SkillMapping.Client.Components.Shared
+@using MudBlazor
+@using Microsoft.AspNetCore.Components.Forms
+@inherits PageBase
+@inject CategoryStateService CategoryState
+@inject ISkillService skillService
+
+<MudDialog ContentStyle="box-sizing: border-box; min-width: 600px;" class="mud-dialog-width-lg skill-dialog">
+    <DialogContent>
+        <div class="vessel-title-dialog">
+            <div class="dialog-title">
+                @(action?.Contains("Edit", StringComparison.OrdinalIgnoreCase) == true ? "Edit Skill" : "Add New Skill")
+            </div>
+
+            <MudIconButton Icon="@Icons.Material.Outlined.Close"
+                           OnClick="@HandleCancel"
+                           Class="mud-button-close">
+            </MudIconButton>
+        </div>
+
+        <EditForm EditContext="@editContext" OnValidSubmit="HandleSubmit" OnInvalidSubmit="OnInValidSubmit">
+            <DataAnnotationsValidator />
+
+            <div class="form-container gap-4 d-flex flex-column">
+
+                <div class="form-group">
+                    <label class="form-label col-3">Skill Name</label>
+                    <MudTextField @bind-Value="Input.SkillName"
+                                  Variant="Variant.Outlined"
+                                  Error="Input.SkillNameError"
+                                  Immediate="true"
+                                  Placeholder="Enter Skill Name"
+                                  Class="w-100"
+                                  TextChanged="@(() => OnTextChanged("SkillName", Input.SkillName))" />
+                 @if (Input.SkillNameError)
+                {
+                    <ValidationMessage For="() => Input.SkillName" class="text-danger pt-1" />
+                }
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label col-3">Skill Description</label>
+                    <MudTextField @bind-Value="Input.SkillDescription"
+                                  Variant="Variant.Outlined"
+                                  Immediate="true"
+                                  Error="Input.SkillDescriptionError"
+                                  Placeholder="Enter Skill Description"
+                                  Class="w-100"
+                                  TextChanged="@(() => OnTextChanged("SkillDescription", Input.SkillDescription))" />
+                    @if (Input.SkillDescriptionError)
+                {
+                    <ValidationMessage For="() => Input.SkillDescription" class="text-danger pt-1" />
+                }
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label col-3">Category</label>
+                    <DropdownCategory></DropdownCategory>
+                   
+                </div>
+            </div>
+
+            <div class="d-flex justify-right gap-2 mt-4">
+                <MudButton Variant="Variant.Outlined" OnClick="HandleCancel">Cancel</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           ButtonType="ButtonType.Submit" Disabled="@(!isSaveEnabled)">Save</MudButton>
+            </div>
+        </EditForm>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter]
+    public SkillDTO Input { get; set; } = new();
+    [Parameter]
+    public string? action { get; set; }
+
+    private bool hasUnsavedChanges = false;
+    private bool success = false;
+    private bool isSaveEnabled = false;
+    private SkillDTO initialSnapshot;
+
+    // State
+    private string? selectedCategory;
+
+    protected override async Task OnInitializedAsync()
+    {
+        editContext = new EditContext(Input);
+        messageStore = new(editContext);
+        initialSnapshot = new SkillDTO();
+        initialSnapshot = Helper.CopyProperties(Input, initialSnapshot);
+
+
+        CategoryState.OnStateChanged += async () => await UpdateSelectedCategory();
+        if (action?.Contains("Edit", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            CategoryState.Id = (Guid)Input.CategoryId;
+        }
+
+    }
+    #region Service Dropbox Methods
+    private async Task UpdateSelectedCategory()
+    {
+        if (CategoryState.Id == Guid.Empty)
+        {
+            selectedCategory = null;
+
+        }
+        else
+        {
+            Input.CategoryId = CategoryState.Id;
+
+        }
+        var isValid = editContext.Validate();
+        isSaveEnabled = isValid;
+        HandleFieldChange(
+                    action,
+                    Input,
+                    initialSnapshot,
+                    editContext,
+                    nameof(Input.CategoryId)
+        );
+        hasUnsavedChanges = editContext.IsModified();
+
+        StateHasChanged();
+    }
+    public void Dispose()
+    {
+        ClearDropDownState();
+        GC.SuppressFinalize(this);
+    }
+    public void ClearDropDownState()
+    {
+        CategoryState.Id = Guid.Empty;
+        CategoryState.OnStateChanged -= async () => await UpdateSelectedCategory();
+    }
+    #endregion
+    private void OnInValidSubmit(EditContext editContext)
+    {
+        success = false;
+        OnInValidSubmit(editContext, typeof(SkillDTO), Input);
+    }
+    private void OnTextChanged(string fieldName, string? value)
+    {
+     
+        HandleTextChanged(
+                       Input,
+                       fieldName,
+                       value,
+                       initialSnapshot,
+                       editContext,
+                       action ?? string.Empty,
+                       enabled => isSaveEnabled = enabled,
+                       hasChanges => hasUnsavedChanges = hasChanges
+       );
+        StateHasChanged();
+    }
+
+   
+    private ValueTask OnLocationChanging(LocationChangingContext context)
+    {
+        if (hasUnsavedChanges)
+        {
+            context.PreventNavigation();
+        }
+        return ValueTask.CompletedTask;
+    }
+
+    private async Task HandleSubmit()
+    {
+        if (editContext == null)
+            return;
+
+        var isValid = editContext.Validate();
+        if (!isValid)
+        {
+            success = false;
+            isSaveEnabled = false;
+            return;
+        }
+        ClearCustomError();
+        success = true;
+        isSaveEnabled = true;
+
+        if (action?.Contains("Add", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await AddSkill();
+        }
+        else if (action?.Contains("Edit", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await UpdateSkill();
+        }
+    }
+
+    private async Task AddSkill()
+    {
+        var response = await skillService.AddAsync(Input);
+        if (response.StatusCode == 200)
+        {
+            await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateSuccessful("New Skill has been created.", "Success!"));
+            MudDialog?.Close(DialogResult.Ok(true));
+        }
+        if (response.StatusCode == 400)
+        {
+            if (!string.IsNullOrEmpty(response.Message.ToString()))
+            {
+
+                var errorMessages = response.Message.ToString();
+                if (errorMessages.Contains("Category" + Constants.NOT_FOUND_DATA))
+                {
+                    var message = "Not found "+Input.CategoryId+" Category";
+                    var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure(message));
+                }
+
+                if (errorMessages.Equals("Skill"+Constants.DUPLICATE_DATA))
+                {
+                    SetCustomError(() => Input.SkillName, $"A Skill named \"{Input.SkillName}\" already exists. Please use a different name.");
+                    Input.SkillNameError = true;
+                }
+                if (errorMessages.Equals("Skill" + Constants.DUPLICATE_DATA + "_InSoftDeleted"))
+                {
+                    SetCustomError(() => Input.SkillName, $"A Skill named \"{Input.SkillName}\" already exists with Element is deleted Please Restore it. Instated of Update or Create");
+                    Input.SkillNameError = true;
+
+                }
+                success = false;
+                isSaveEnabled = false;
+                StateHasChanged();
+                return;
+            }
+        }
+        if (response.StatusCode.Equals(500))
+        {
+            success = false;
+            var message = response.Message?.ToString() ?? "An unknown error occurred";
+            var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure(message));
+            return;
+        }
+
+        ClearDropDownState();
+    }
+
+    private async Task UpdateSkill()
+    {
+        var response = await skillService.UpdateAsync(Input, Input.SkillId);
+        if (response.StatusCode == 200)
+        {
+            await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateSuccessful("Skill has been updated."));
+            MudDialog?.Close(DialogResult.Ok(true));
+        }
+        if (response.StatusCode == 400)
+        {
+            if (!string.IsNullOrEmpty(response.Message.ToString()))
+            {
+
+                var errorMessages = response.Message.ToString();
+                if (errorMessages.Contains("Category" + Constants.NOT_FOUND_DATA))
+                {
+                    var message = "Not found " + Input.CategoryId + " Category";
+                    var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure(message));
+                }
+
+                if (errorMessages.Equals("Skill" + Constants.DUPLICATE_DATA))
+                {
+                    SetCustomError(() => Input.SkillName, $"A Skill named \"{Input.SkillName}\" already exists. Please use a different name.");
+                    Input.SkillNameError = true;
+                }
+                if (errorMessages.Equals("Skill" + Constants.DUPLICATE_DATA + "_InSoftDeleted"))
+                {
+                    SetCustomError(() => Input.SkillName, $"A Skill named \"{Input.SkillName}\" already exists with Element is deleted Please Restore it. Instated of Update or Create");
+                    Input.SkillNameError = true;
+                }
+                success = false;
+                isSaveEnabled = false;
+                StateHasChanged();
+                return;
+            }
+        }
+        if (response.StatusCode.Equals(500))
+        {
+            success = false;
+            var message = response.Message?.ToString() ?? "An unknown error occurred";
+            var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure(message));
+            return;
+        }
+        
+        ClearDropDownState();
+    }
+
+    private async Task HandleCancel()
+    {
+        if (hasUnsavedChanges)
+        {
+            var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_Error_UnsaveChange);
+            if (confirm?.Canceled == true) return;
+        }
+        ClearDropDownState();
+        MudDialog?.Cancel();
+    }
+}

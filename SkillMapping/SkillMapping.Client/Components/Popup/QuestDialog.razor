@@ -1,0 +1,52 @@
+@using SkillMapping.Shared.DTOs.MasterData
+@using MudBlazor
+
+<MudDialog MaxWidth="MaxWidth.Large">
+    <DialogContent>
+        <div class="quest-dialog__container">
+            <div class="quest-dialog__close-button">
+                <MudIconButton Icon="@Icons.Material.Filled.Close" 
+                              OnClick="Close" 
+                              Color="Color.Primary" 
+                              Size="Size.Small" />
+            </div>
+            
+            <div class="quest-dialog__content">
+                @if (Badge?.Quests?.Any() == true)
+                {
+                    @foreach (var quest in Badge.Quests)
+                    {
+                        <div class="my-badges__quest-item @(quest.Passed ? "my-badges__quest-item--passed" : "my-badges__quest-item--pending")">
+                            <div class="quest-item__info">
+                                <MudText Typo="Typo.body2" Class="mb-0">@quest.SkillName</MudText>
+                                <MudText Typo="Typo.caption" Class="text-grey">@quest.SkillLevelName</MudText>
+                            </div>
+                            <MudChip T="string" 
+                                    Color="@(quest.Passed ? Color.Success : Color.Warning)" 
+                                    Size="Size.Small"
+                                    Icon="@(quest.Passed ? Icons.Material.Filled.Check : Icons.Material.Filled.Schedule)">
+                                @(quest.Passed ? "Passed" : "Pending")
+                            </MudChip>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" Class="text-grey text-center pa-4">
+                        No quests available
+                    </MudText>
+                }
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] 
+    IMudDialogInstance MudDialog { get; set; } = default!;
+    
+    [Parameter] 
+    public UserBadgeDTO? Badge { get; set; }
+
+    private void Close() => MudDialog.Close();
+}

@@ -1,0 +1,44 @@
+﻿@using SkillMapping.Client.Components.Popup
+@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Shared.DTOs.FileManagers
+@using SkillMapping.Shared.DTOs.MasterData
+
+@page "/Test"
+@inherits PageBase
+
+@if (isLoading)
+{
+    <LoadingComponent />
+}
+else
+{
+    
+}
+
+@code {
+
+    // ================= STATE =================
+    bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+  
+    }
+ 
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    // ---------------- METHODS ----------------
+   
+
+
+}

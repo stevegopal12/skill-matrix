@@ -1,0 +1,570 @@
+﻿@using SkillMapping.Client.Components
+@using SkillMapping.Client.Components.Popup
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Shared.DTOs
+@using SkillMapping.Shared.DTOs.MasterData
+@using SkillMapping.Shared.Utilities
+@using SkillMapping.Shared.Enums
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using MudBlazor
+@inherits PageBase
+@inject IMasterDataService aGMasterDataService
+<MudDialog ContentStyle="box-sizing: border-box; min-width: 600px;" class="mud-dialog-width-lg category-dialog">
+    <DialogContent>
+        <div class="vessel-title-dialog">
+            <div class="dialog-title">
+                Edit MasterData Details
+            </div>
+
+            <MudIconButton Icon="@Icons.Material.Outlined.Close" OnClick="@HandleCancel"
+                           Class="mud-button-close">
+            </MudIconButton>
+        </div>
+
+        <EditForm EditContext="@editContext" OnValidSubmit="HandleSubmit" OnInvalidSubmit="OnInValidSubmit">
+            <DataAnnotationsValidator />
+
+            <div class="form-container gap-4 d-flex flex-column">
+                                 <div class="form-group">
+                     <label class="form-label col-3">Type</label>
+                     <MudSelect T="int?" Value="@Input.Type" 
+                                Error="Input.TypeError"
+                                Variant="Variant.Outlined"
+                                ValueChanged="OnTypeChanged">
+                         @foreach (MasterDataType enumValue in Enum.GetValues<MasterDataType>())
+                         {
+                             <MudSelectItem T="int?" Value="@((int?)enumValue)">@enumValue.ToString()</MudSelectItem>
+                         }
+                     </MudSelect>
+                 </div>
+                 @if (Input.TypeError)
+                 {
+                     <ValidationMessage For="() => Input.Type" class="text-danger pt-1" />
+                 }
+                
+                <div class="form-group">
+                    <label class="form-label col-3">Display Value</label>
+                    <MudTextField @bind-Value="Input.DisplayValue"
+                                  Error="Input.DisplayValueError"
+                                  TextChanged="@(() => OnTextChanged("DisplayValue", Input.DisplayValue))"
+                                  Variant="Variant.Outlined"
+                                  Immediate="true"
+                                  MaxLength="200"
+                                  Placeholder="Enter aGMasterData DisplayValue" Class="w-100"/>
+                </div>
+                @if (Input.DisplayValueError)
+                {
+                    <ValidationMessage For="() => Input.DisplayValue" class="text-danger pt-1" />
+                }
+                <div class="form-group">
+                    <label class="form-label col-3">Title</label>
+                    <MudTextField @bind-Value="Input.Title"
+                                  Error="Input.TitleError"
+                                  TextChanged="@(() => OnTextChanged("Title", Input.Title))"
+                                  Variant="Variant.Outlined"
+                                  Immediate="true"
+                                  MaxLength="200"
+                                  Placeholder="Enter aGMasterData Title" Class="w-100"/>
+                </div>
+                @if (Input.TitleError)
+                {
+                    <ValidationMessage For="() => Input.Title" class="text-danger pt-1" />
+                }
+                                 <div class="form-group">
+                     <label class="form-label col-3">Display Order</label>
+                     <MudNumericField T="int?" @bind-Value="Input.DisplayOrder"
+                                   Error="Input.DisplayOrderError"
+                                   Variant="Variant.Outlined"
+                                   Immediate="true"
+                                   Min="1"
+                                   Max="9999"
+                                   Placeholder="Enter Display Order (1-9999)"
+                                   TextChanged="@(() => OnDisplayOrderChanged())" Class="w-100"/>
+                 </div>
+                 @if (Input.DisplayOrderError)
+                 {
+                     <ValidationMessage For="() => Input.DisplayOrder" class="text-danger pt-1" />
+                 }
+
+                                 <!-- JSON Key-Value Pairs Section -->
+                 <div class="form-group h-auto border border-1 border-gray-300 rounded-md p-2">
+                     <label class="form-label col-3">Value</label>
+                     <div class="d-flex flex-column gap-2 w-100">
+                         @for (int i = 0; i < jsonKeyValuePairs.Count; i++)
+                         {
+                             var index = i;
+                             var pair = jsonKeyValuePairs[i];
+                             <div class="d-flex gap-2 align-items-center">
+                                 <MudTextField @bind-Value="pair.Key"
+                                               Variant="Variant.Outlined"
+                                               Immediate="true"
+                                               MaxLength="100"
+                                               Placeholder="Key"
+                                               TextChanged="@(() => OnKeyValueChanged())" />
+                                 <MudTextField @bind-Value="pair.Value"
+                                               Variant="Variant.Outlined"
+                                               Immediate="true"
+                                               MaxLength="200"
+                                               Placeholder="Value"
+                                               TextChanged="@(() => OnKeyValueChanged())" />
+                                 <MudIconButton Icon="@Icons.Material.Outlined.Delete"
+                                                Color="Color.Error"
+                                                Size="Size.Small"
+                                                OnClick="@(() => RemoveKeyValuePair(index))" />
+                             </div>
+                         }
+                         <MudButton Variant="Variant.Outlined"
+                                    Color="Color.Primary"
+                                    StartIcon="@Icons.Material.Outlined.Add"
+                                    OnClick="AddKeyValuePair"
+                                    Size="Size.Small">
+                             Add Key-Value Pair
+                         </MudButton>
+                     </div>
+                    @if (Input.ValueError)
+                    {
+                        <div class="text-danger pt-1">
+                            <small>Duplicate keys detected. Only the last value for each key will be saved.</small>
+                        </div>
+                    }
+                 </div>
+            </div>
+            @*   <ValidationMessage For="() => Input.Name" class="mud-input-helper-text mud-input-error" /> *@
+            <div class="d-flex justify-right gap-2 mt-4">
+                <MudButton Variant="Variant.Outlined" OnClick="HandleCancel">Cancel</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" ButtonType="ButtonType.Submit" Disabled="@(!isSaveEnabled)">Save</MudButton>
+            </div>
+        </EditForm>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter]
+    public MasterDataDTO Input { get; set; } = new();
+    [Parameter]
+    public string? action { get; set; }
+    private bool hasUnsavedChanges = false;
+    bool success = false;
+    bool isSaveEnabled = false;
+    bool initJson = false;
+
+    private MasterDataDTO initialSnapshot;
+    private List<JsonKeyValuePair> jsonKeyValuePairs = new();
+
+    public class JsonKeyValuePair
+    {
+        public string Key { get; set; } = "";
+        public string Value { get; set; } = "";
+    }
+
+    protected override void OnInitialized()
+    {
+        if (action?.Contains("Edit", StringComparison.OrdinalIgnoreCase) == true && !string.IsNullOrEmpty(Input.Value))
+        {
+            LoadJsonKeyValuePairs();
+        }
+        else if (action?.Contains("Add", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            var firstEnumValue = Enum.GetValues<MasterDataType>().FirstOrDefault();
+            Input.Type = (int)firstEnumValue;
+            jsonKeyValuePairs.Add(new JsonKeyValuePair());
+        }
+
+        if (Input.Type.HasValue)
+        {
+            Input.TypeEnum = ((MasterDataType)Input.Type.Value).ToString();
+        }
+
+
+        editContext = new EditContext(Input);
+        messageStore = new(editContext);
+
+        initialSnapshot = new MasterDataDTO();
+        initialSnapshot = Helper.CopyProperties(Input, initialSnapshot);
+
+
+        hasUnsavedChanges = false;
+        // Check initial form validation
+        CheckFormValidation();
+    }
+
+    private void LoadJsonKeyValuePairs()
+    {
+        try
+        {
+            if (!string.IsNullOrEmpty(Input.Value))
+            {
+                var jsonDoc = System.Text.Json.JsonDocument.Parse(Input.Value);
+                jsonKeyValuePairs.Clear();
+
+                foreach (var element in jsonDoc.RootElement.EnumerateObject())
+                {
+                    jsonKeyValuePairs.Add(new JsonKeyValuePair 
+                { 
+                    Key = element.Name, 
+                    Value = element.Value.ToString() 
+                });
+                }
+
+                if (!jsonKeyValuePairs.Any())
+                {
+                    jsonKeyValuePairs.Add(new JsonKeyValuePair());
+                }
+            }
+        }
+        catch
+        {
+            jsonKeyValuePairs.Add(new JsonKeyValuePair());
+        }
+    }
+
+    private void AddKeyValuePair()
+    {
+        jsonKeyValuePairs.Add(new JsonKeyValuePair());
+        UpdateJsonValue();
+    }
+
+    private void RemoveKeyValuePair(int index)
+    {
+        if (index >= 0 && index < jsonKeyValuePairs.Count)
+        {
+            jsonKeyValuePairs.RemoveAt(index);
+            if (!jsonKeyValuePairs.Any())
+            {
+                jsonKeyValuePairs.Add(new JsonKeyValuePair());
+            }
+            UpdateJsonValue();
+        }
+    }
+
+    private void UpdateJsonValue()
+    {
+        try
+        {
+            // Group by key and take the last value for duplicate keys
+            var validPairs = jsonKeyValuePairs
+                .Where(kvp => !string.IsNullOrWhiteSpace(kvp.Key) && !string.IsNullOrWhiteSpace(kvp.Value))
+                .GroupBy(kvp => kvp.Key)
+                .ToDictionary(g => g.Key, g => g.Last().Value); // Take the last value for duplicate keys
+
+            if (validPairs.Any())
+            {
+                Input.Value = System.Text.Json.JsonSerializer.Serialize(validPairs);
+                initJson = false;
+            }
+            else
+            {
+                Input.Value = "{}";
+                initialSnapshot.Value = "{}";
+                initJson = true;
+                if (jsonKeyValuePairs.Count() == 1 &&(
+                        !string.IsNullOrWhiteSpace(jsonKeyValuePairs[0].Key) ||
+                        !string.IsNullOrWhiteSpace(jsonKeyValuePairs[0].Value)))
+                {
+                    initJson = false;
+                    Input.Value = System.Text.Json.JsonSerializer.Serialize(jsonKeyValuePairs);
+                }
+            }
+
+
+        }
+        catch (Exception ex)
+        {
+            // Fallback to empty JSON if serialization fails
+            Input.Value = "{}";
+            Console.WriteLine($"Error serializing JSON: {ex.Message}");
+        }
+    }
+
+    private void OnKeyValueChanged()
+    {
+        UpdateJsonValue();
+        CheckForDuplicateKeys();
+        CheckFormValidation();
+        if (action.Contains("Edit"))
+        {
+            bool result = Helper.AreEqual<MasterDataDTO>(Input, initialSnapshot);
+            if (result == false)
+            {
+                NotifyFieldChanged(Input, nameof(Input.Value));
+            }
+        }
+        else
+        {
+            if (initJson == false)
+            {
+                NotifyFieldChanged(Input, nameof(Input.Value));
+            }
+
+        }
+        hasUnsavedChanges = editContext.IsModified();
+        StateHasChanged();
+    }
+
+    private void CheckForDuplicateKeys()
+    {
+        // Check for duplicate keys and set error state
+        var duplicateKeys = jsonKeyValuePairs
+            .Where(kvp => !string.IsNullOrWhiteSpace(kvp.Key))
+            .GroupBy(kvp => kvp.Key)
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToList();
+
+        if (duplicateKeys.Any())
+        {
+            // Set error state for Value field
+            Input.ValueError = true;
+            // You could also show a specific error message here
+        }
+        else
+        {
+            Input.ValueError = false;
+        }
+    }
+    private void OnInValidSubmit(EditContext editContext)
+    {
+        success = false;
+        OnInValidSubmit(editContext, typeof(MasterDataDTO), Input);
+    }
+    private void OnTextChanged(string fieldName, string? value)
+    {
+        HandleTextChanged(
+                      Input,
+                      fieldName,
+                      value,
+                      initialSnapshot,
+                      editContext,
+                      action ?? string.Empty,
+                      enabled => isSaveEnabled = enabled,
+                      hasChanges => hasUnsavedChanges = hasChanges
+      );
+        StateHasChanged();
+    }
+
+    private void OnDisplayOrderChanged()
+    {
+        ClearFieldError(Input, "DisplayOrder");
+        var errorProp = Input.GetType().GetProperty("DisplayOrderError");
+        var check = editContext.Validate();
+        isSaveEnabled = check;
+        if (errorProp != null && errorProp.PropertyType == typeof(bool))
+        {
+            var status = CheckNameFieldStatus(Input, "DisplayOrder", Input.DisplayOrder?.ToString());
+            errorProp.SetValue(Input, status);
+        }
+        HandleFieldChange(
+                    action,
+                    Input,
+                    initialSnapshot,
+                    editContext,
+                    nameof(Input.DisplayOrder)
+        );
+        hasUnsavedChanges = editContext.IsModified();
+        StateHasChanged();
+    }
+
+    private void OnTypeChanged(int? newType)
+    {
+        Input.Type = newType;
+        // Update TypeEnum when Type changes
+        if (newType.HasValue)
+        {
+            Input.TypeEnum = ((MasterDataType)newType.Value).ToString();
+        }
+        else
+        {
+            Input.TypeEnum = null;
+        }
+        
+        ClearFieldError(Input, "Type");
+        var errorProp = Input.GetType().GetProperty("TypeError");
+        var check = editContext.Validate();
+        isSaveEnabled = check;
+        if (errorProp != null && errorProp.PropertyType == typeof(bool))
+        {
+            var status = CheckNameFieldStatus(Input, "Type", newType?.ToString());
+            errorProp.SetValue(Input, status);
+        }
+        HandleFieldChange(
+                       action,
+                       Input,
+                       initialSnapshot,
+                       editContext,
+                       nameof(Input.Type)
+           );
+        hasUnsavedChanges = editContext.IsModified();
+        StateHasChanged();
+    }
+
+    
+
+    private ValueTask OnLocationChanging(LocationChangingContext context)
+    {
+        if (hasUnsavedChanges)
+        {
+            context.PreventNavigation();
+        }
+        return ValueTask.CompletedTask;
+    }
+
+    private void CheckFormValidation()
+    { 
+        // Use EditContext validation instead of manual checks
+        var isValid = editContext.Validate();
+        
+        // Additional check for duplicate keys
+        var hasDuplicateKeys = jsonKeyValuePairs
+            .Where(kvp => !string.IsNullOrWhiteSpace(kvp.Key))
+            .GroupBy(kvp => kvp.Key)
+            .Any(g => g.Count() > 1);
+        
+        isSaveEnabled = isValid && !hasDuplicateKeys;
+    }
+
+    private async Task HandleSubmit()
+    {     
+        if (editContext == null)
+        {
+            return;
+        }
+        
+        var isValid = editContext.Validate();
+        
+        if (!isValid)
+        {
+            success = false;
+            isSaveEnabled = false;
+            return;
+        }
+        
+        ClearCustomError();
+        UpdateJsonValue();
+        
+        success = true;
+        isSaveEnabled = true;
+        
+        if (action?.Contains("Add", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await AddMasterData(editContext);
+        }
+        else if (action?.Contains("Edit", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await UpdateMasterData(editContext);
+        }
+    }
+    private async Task AddMasterData(EditContext editContext)
+    {
+        BaseResponse response = await aGMasterDataService.AddAsync(Input);
+
+        if (response.StatusCode == 400)
+        {
+            var message = response.Message?.ToString();
+            if (!string.IsNullOrEmpty(message) && message.Contains(Constants.DUPLICATE_DATA))
+            {
+                success = false;
+                // Extract field name from error message (e.g., "DisplayOrder 2_ERR_DUPLICATE" -> "DisplayOrder")
+                var fieldName = ExtractFieldNameFromDuplicateError(message);
+                var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.MasterData_Error_DuplicateData(fieldName));
+                isSaveEnabled = false;
+                StateHasChanged();
+                return;
+            }
+        }
+        if (response.StatusCode.Equals(500))
+        {
+            success = false;
+            var message = response.Message?.ToString() ?? "An unknown error occurred";
+            var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure(message));
+            return;
+        }
+        if (response.StatusCode.Equals(200))
+        {
+
+            success = true;
+            var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateSuccessful("New MasterData has been created.", "Success!"));
+            MudDialog?.Close(DialogResult.Ok(true));
+            return;
+        }
+
+    }
+    private async Task UpdateMasterData(EditContext editContext)
+    {
+        if (Input == null)
+        {
+            throw new ArgumentNullException(nameof(Input), "No vessel selected for update.");
+        }
+
+        BaseResponse response = await aGMasterDataService.UpdateAsync(Input, Input.Id);
+
+        if (response.StatusCode != 200)
+        {
+            var message = response.Message?.ToString();
+            if (!string.IsNullOrEmpty(message))
+            {
+                if (message.Contains(Constants.NOT_FOUND_DATA))
+                {
+                    var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure("The aGMasterData you are trying to update could not be found."));
+                    success = false;
+                    isSaveEnabled = false;
+                    StateHasChanged();
+                    return;
+                }
+                if (message.Contains(Constants.DUPLICATE_DATA))
+                {
+                    var fieldName = ExtractFieldNameFromDuplicateError(message);
+                    var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.MasterData_Error_DuplicateData(fieldName));
+                    success = false;
+                    isSaveEnabled = false;
+                    StateHasChanged();
+                    return;
+                }
+                success = false;
+                isSaveEnabled = false;
+                StateHasChanged();
+                return;
+            }
+        }
+        if (response.StatusCode.Equals(500))
+        {
+
+            success = false;
+            var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure("A system error has occurred. We are working to resolve it as soon as possible.", "Error!"));
+            // Don't close dialog on error - let user fix the issue
+        }
+        if (response.StatusCode.Equals(200))
+        {
+            success = true;
+            var resultDialog = await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateSuccessful("MasterData information has been updated."));
+            MudDialog?.Close(DialogResult.Ok(true));
+        }
+
+    }
+    private async Task HandleCancel()
+    {
+        if (hasUnsavedChanges)
+        {
+            var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_Error_UnsaveChange);
+            if (confirm?.Canceled == true) return;
+        }
+        MudDialog?.Cancel();
+    }
+
+    private string ExtractFieldNameFromDuplicateError(string errorMessage)
+    {
+        if (string.IsNullOrEmpty(errorMessage))
+            return "Unknown Field";
+
+        var parts = errorMessage.Split(' ');
+        if (parts.Length > 0)
+        {
+            return parts[0]; // Return "DisplayOrder" from "DisplayOrder 2_ERR_DUPLICATE"
+        }
+
+        return "Unknown Field";
+    }
+}

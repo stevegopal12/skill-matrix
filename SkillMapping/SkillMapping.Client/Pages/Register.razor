@@ -1,0 +1,32 @@
+@page "/register"
+@layout Components.Layout.EmptyLayout
+@using SkillMapping.Client.Components.Shared
+
+<link rel="stylesheet" href="/styles/login.scss" />
+
+<AuthForm IsRegister="true" OnSubmit="HandleAuthSubmit" />
+
+@code {
+    private async Task HandleAuthSubmit(AuthForm.AuthFormData authData)
+    {
+        // TODO: Implement register API call when available
+        await Task.Delay(100); // Simulate API call
+        
+        // For now, just show a message
+        // You can add Snackbar notification here
+        Console.WriteLine($"Register attempt: {authData.FirstName} {authData.LastName} - {authData.Email}");
+        
+        // Example of how to handle the data:
+        // if (authData.IsRegister)
+        // {
+        //     // Handle registration
+        //     Console.WriteLine($"Register: {authData.FirstName} {authData.LastName} - {authData.Email}");
+        // }
+        // else
+        // {
+        //     // Handle login
+        //     Console.WriteLine($"Login: {authData.Email}");
+        // }
+    }
+}
+

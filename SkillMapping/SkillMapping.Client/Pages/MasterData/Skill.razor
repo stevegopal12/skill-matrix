@@ -1,0 +1,250 @@
+﻿@using SkillMapping.Client.Components.Page
+@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Client.Components.Popup
+
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Shared.DTOs.MasterData
+@using Microsoft.AspNetCore.Authorization
+@using SkillMapping.Client.Helper
+@using Shared.Enums
+
+@page "/skills"
+@inject ISkillService skillService
+@inherits PageBase
+
+
+
+    <div class="skill__view">
+        <MudGrid>
+            <MudItem xs="12" md="6">
+                <MudDataGrid Items="skills" 
+                             Dense="true" 
+                             Hover="true" 
+                             Bordered="false"
+                             Filterable="true" 
+                             FilterMode="@_filterMode" 
+                             FilterCaseSensitivity="@_caseSensitivity"
+                             Class="mud-custom-data-table">
+                    <ToolBarContent>
+                        <MudText Typo="Typo.h6">Skills Information</MudText>
+                        <MudSpacer />
+                        <div class="d-flex align-center mr-4">
+                            <MudText Class="mr-2">Show Deleted:</MudText>
+                            <MudSwitch T="bool" Value="showDeleted"
+                                       Color="Color.Warning"
+                                       ValueChanged="OnShowDeletedChanged" />
+                        </div>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                                   ButtonType="ButtonType.Submit"
+                                   OnClick="AddSkill"
+                                   Class="ml-3 text-transform-none">
+                            Add New
+                        </MudButton>
+                    </ToolBarContent>
+
+                    <Columns>
+                        <PropertyColumn Property="x => x.SkillName" Title="Name" />
+                        <PropertyColumn Property="x => x.SkillDescription" Title="Description" />
+                        <PropertyColumn Property="x => x.CategoryName" Title="Category" />
+                        <TemplateColumn Title="Status" Style="min-width: 100px; width: 100px;" Filterable="false">
+                            <CellTemplate>
+                                @if (context.Item.IsDeleted == true)
+                                {
+                                    <MudChip T="string" Color="Color.Warning" Size="Size.Small">
+                                        Inactive
+                                    </MudChip>
+                                }
+                                else
+                                {
+                                    <MudChip T="string" Color="Color.Success" Size="Size.Small">
+                                        Active
+                                    </MudChip>
+                                }
+                            </CellTemplate>
+                        </TemplateColumn>
+                        <TemplateColumn Title="Actions" Style="min-width: 150px; width: 150px;" Filterable="false">
+                            <CellTemplate>
+                                @if (context.Item.IsDeleted == true)
+                                {
+                                    <MudIconButton OnClick="@(() => RestoreSkillAction(context.Item))" 
+                                                   Icon="@Icons.Material.Outlined.Undo" 
+                                                   Variant="Variant.Text" 
+                                                   Color="Color.Primary" />
+                                }
+                                else
+                                {
+                                    <MudIconButton OnClick="@(() => EditSkillAction(context.Item))" 
+                                                   Icon="@Icons.Material.Outlined.Edit" 
+                                                   Variant="Variant.Text" 
+                                                   Color="Color.Dark" />
+                                    <MudIconButton OnClick="@(() => DeleteSkillAction(context.Item))" 
+                                                   Icon="@Icons.Material.Outlined.Delete" 
+                                                   Variant="Variant.Text" 
+                                                   Color="Color.Error" />
+                                }
+                            </CellTemplate>
+                        </TemplateColumn>
+                    </Columns>
+
+                    <PagerContent>
+                        <MudDataGridPager T="SkillDTO" />
+                    </PagerContent>
+                </MudDataGrid>
+            </MudItem>
+
+            <MudItem xs="12" md="6">
+                <div class="skill__view--manage-type">
+                    <TypeManagement TDto="TrainingTypeDTO" Title="Training Types" />
+                    <TypeManagement TDto="CertificationTypeDTO" Title="Certification Types" />
+                </div>
+            </MudItem>
+        </MudGrid>
+
+    </div>
+
+
+@code {
+    // List data
+    private IEnumerable<SkillDTO> skills;
+    private IEnumerable<SkillDTO> allSkills;
+
+    // State
+    bool isLoading = true;
+    bool showDeleted = false;
+
+    // Model
+    private SkillDTO selectedSkill = null;
+    private SkillDTO skillModel = new SkillDTO();
+
+    // MudDataGrid filter properties
+    private DataGridFilterMode _filterMode = DataGridFilterMode.Simple;
+    private DataGridFilterCaseSensitivity _caseSensitivity = DataGridFilterCaseSensitivity.Default;
+
+    protected override async Task OnInitializedAsync()
+    {
+
+        var customProvider = (JwtAuthenticationStateProvider)AuthProvider;
+        await customProvider.AuthorizeOrRedirectAsync(new[] { UserRole.SuperAdmin });
+        await LoadSkills();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+          
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadSkills()
+    {
+        try
+        {
+            // Load ALL skills data (both deleted and non-deleted) using GetAllPagingAsync
+            var response = await skillService.GetAllPagingAsync(1, int.MaxValue);
+            
+            if (response?.Items != null)
+            {
+                allSkills = response.Items;
+                
+                // Set CategoryName for all items
+                foreach(var item in allSkills)
+                {
+                    item.CategoryName = item.Category?.DisplayValue ?? "N/A";
+                }
+                
+                // Filter based on showDeleted flag at client side
+                skills = allSkills.Where(x => x.IsDeleted == showDeleted).ToList();
+            }
+            else
+            {
+                skills = new List<SkillDTO>();
+                allSkills = new List<SkillDTO>();
+            }
+        }
+        catch
+        {
+            skills = new List<SkillDTO>();
+            allSkills = new List<SkillDTO>();
+        }
+    }
+
+    private async Task AddSkill()
+    {
+        var options = new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false };
+        var parameters = new DialogParameters<SkillEdit>
+        {
+            { x => x.action, "Add" }
+        };
+        var dialog = await DialogService.ShowAsync<SkillEdit>("Add Skill", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            await LoadSkills();
+        }
+    }
+
+    private async Task EditSkillAction(SkillDTO skill)
+    {
+        selectedSkill = skill;
+        if (selectedSkill == null) return;
+
+        var options = new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false };
+        var parameters = new DialogParameters<SkillEdit>
+        {
+            { x => x.action, "Edit" },
+            { x => x.Input, selectedSkill }
+        };
+        var dialog = await DialogService.ShowAsync<SkillEdit>("Edit Skill", parameters, options);
+        var result = await dialog.Result;
+
+  
+        await LoadSkills();
+        
+        
+    }
+
+    private async Task DeleteSkillAction(SkillDTO skill)
+    {
+        var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_ConfirmDelete($"Are you sure you want to delete '{skill.SkillName}'?"));
+        if (confirm?.Canceled == true) return;
+
+        await skillService.DeleteExceptIsDeletedAsync(skill.SkillId);
+        await LoadSkills();
+    }
+
+    private async Task RestoreSkillAction(SkillDTO skill)
+    {
+        var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_ConfirmRestore($"Are you sure you want to restore '{skill.SkillName}'?"));
+        if (confirm?.Canceled == true) return;
+
+        await skillService.RestoreAsync(skill.SkillId);
+        await LoadSkills();
+    }
+
+    private void OnShowDeletedChanged(bool value)
+    {
+        showDeleted = value;
+        // Filter existing data without calling API
+        FilterSkills();
+    }
+
+    private void ToggleShowDeleted()
+    {
+        showDeleted = !showDeleted;
+        // Filter existing data without calling API
+        FilterSkills();
+    }
+
+    private void FilterSkills()
+    {
+        if (allSkills != null)
+        {
+            skills = allSkills.Where(x => x.IsDeleted == showDeleted).ToList();
+            StateHasChanged();
+        }
+    }
+}

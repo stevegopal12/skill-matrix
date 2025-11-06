@@ -1,0 +1,44 @@
+@mixin mainBackgroundColor {
+    background: linear-gradient(106.99deg, #4779F7 -1.89%, #7742FF 100%);
+}
+
+@mixin btnCancel {
+    background: linear-gradient(white, white) padding-box, 
+                linear-gradient(114.46deg, #2962F5 -2.45%, #B650F1 103.46%) border-box;
+                    
+    &:hover {
+        background: linear-gradient(white, white) padding-box, 
+                    linear-gradient(286.99deg, #2962F5 0%, #B650F1 101.89%);
+    }
+}
+
+@mixin btnConfirm {
+    @include mainBackgroundColor;
+    
+    &:hover {
+        background: linear-gradient(251.7deg, #6591F8 -1.07%, #976FFF 102.93%);
+    }
+}
+
+@mixin btnDelete {
+    background: linear-gradient(111.29deg, #FF6733 3.55%, #DB0000 103.62%);
+        
+    &:hover {
+        background: linear-gradient(255.45deg, #FF6733 5.29%, #DB0000 95.39%);
+    }
+}
+
+@mixin tblHeader {
+    background: linear-gradient(180deg, #0838AF -69.64%, #6532E7 90.18%);
+    color: white;
+}
+
+
+@mixin btnTransparent {
+    border-image: linear-gradient(114.46deg, #2962F5 -2.45%, #B650F1 103.46%) 1;
+
+    &:hover {
+        border-image-source: linear-gradient(286.99deg, #2962F5 0%, #B650F1 101.89%);
+        color: #fff;
+    }
+}

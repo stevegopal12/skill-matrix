@@ -1,0 +1,276 @@
+@using MudBlazor
+@using SkillMapping.Shared.DTOs
+@using SkillMapping.Shared.DTOs.UserSkill
+@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Shared.Enums
+@using SkillMapping.Client.Services.UserSkill
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Shared.DTOs.MasterData
+@inject IUserSkillService UserSkillService
+@inject IMasterDataService MasterDataService
+
+<MudDialog MaxWidth="MaxWidth.Large">
+    <DialogContent>
+        <div style="position: relative;">
+            <div style="position: absolute; top: 16px; right: 16px; z-index: 1000;">
+                <MudIconButton Icon="@Icons.Material.Filled.Close" OnClick="Cancel" Color="Color.Primary" />
+            </div>
+            
+            <div class="text-left p-4">
+                <h4 class="mb-3">@EmployeeName</h4>
+                <p class="text-muted mb-2">@JobTitle</p>
+                <p class="text-muted mb-4">@DepartmentName</p>
+                
+                <div class="text-center mb-2">
+                    <h5 class="text-dark mb-2">Validated Skill Profile</h5>
+                    <p class="text-muted small">This chart visualizes the user's validated skill levels. A balanced shape indicates a well-rounded skill set across different categories.</p>
+                </div>
+            </div>
+            
+            <div class="d-flex justify-content-center mb-4">
+                @if (isLoading)
+                {
+                    <div style="width: 400px; height: 400px; display: flex; align-items: center; justify-content: center;">
+                        <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
+                    </div>
+                }
+                else
+                {
+                    <div style="width: 400px; height: 400px;">
+                        <Chart Id="@($"skillChart-{EmployeeName?.Replace(" ", "")}")"
+                               Type="@ChartTypeEnum.PolarArea"
+                               Labels="@skillLabels"
+                               Datasets="@skillDatasets"
+                               options="@chartOptions" />
+                    </div>
+                }
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    #region Parameters & Properties
+    [CascadingParameter] 
+    IMudDialogInstance MudDialog { get; set; } = default!;
+    
+    [Parameter] public string EmployeeName { get; set; } = string.Empty;
+    [Parameter] public string JobTitle { get; set; } = string.Empty;
+    [Parameter] public string DepartmentName { get; set; } = string.Empty;
+    [Parameter] public Guid? UserProfileId { get; set; }
+    #endregion
+
+    #region Private Fields
+    private string[] skillLabels = Array.Empty<string>();
+    private List<ChartDataset> skillDatasets = new();
+    private bool isLoading = true;
+    private object chartOptions = new();
+    private Dictionary<int, string> allSkillLevels = new();
+    #endregion
+
+    #region Lifecycle Methods
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUserSkillsAsync();
+    }
+    #endregion
+
+    #region Private Methods
+    private async Task LoadUserSkillsAsync()
+    {
+        try
+        {
+            isLoading = true;
+            
+            if (!IsValidUserProfile())
+            {
+                SetEmptyState("No Profile");
+                return;
+            }
+
+            var userSkills = await UserSkillService.GetApprovedSkillsByUserAsync(UserProfileId!.Value);
+            
+            if (userSkills?.Any() != true)
+            {
+                SetEmptyState("No Skills");
+                return;
+            }
+
+            await ProcessUserSkillsAsync(userSkills);
+        }
+        catch (Exception)
+        {
+            SetEmptyState("Error");
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private bool IsValidUserProfile() 
+        => UserProfileId.HasValue && UserProfileId.Value != Guid.Empty;
+
+    private async Task ProcessUserSkillsAsync(IEnumerable<UserSkillDTO> userSkills)
+    {
+        var skillData = PrepareSkillData(userSkills);
+        var allSkillsData = await CreateAllSkillsDataAsync(skillData);
+        SetupChartData(allSkillsData);
+        ConfigureChartOptions(allSkillsData);
+    }
+
+    private List<SkillData> PrepareSkillData(IEnumerable<UserSkillDTO> userSkills)
+    {
+        return userSkills
+            .Where(us => us.DisplayOrder.HasValue)
+            .Select(us => new SkillData
+            {
+                SkillName = us.SkillName,
+                SkillLevelName = us.SkillLevelName,
+                DisplayOrder = us.DisplayOrder!.Value
+            })
+            .OrderBy(s => s.DisplayOrder)
+            .ToList();
+    }
+
+    private async Task<List<SkillData>> CreateAllSkillsDataAsync(List<SkillData> userSkillData)
+    {
+        try
+        {
+            // Get all skill levels from MasterData with type = 2 for radial axis mapping
+            var skillLevels = await MasterDataService.GetAllByTypeAsync(2);
+            allSkillLevels = skillLevels.ToDictionary(sl => sl.DisplayOrder ?? 0, sl => sl.DisplayValue);
+
+            // Only return user skills that actually exist (no empty levels)
+            return userSkillData.OrderBy(s => s.DisplayOrder).ToList();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading skill levels: {ex.Message}");
+            // Fallback to existing user skills only
+            return userSkillData.OrderBy(s => s.DisplayOrder).ToList();
+        }
+    }
+
+    private void SetupChartData(List<SkillData> skillData)
+    {
+        skillLabels = skillData.Select(s => s.SkillName).ToArray();
+        var skillValues = skillData.Select(s => s.DisplayOrder.ToString()).ToArray();
+        var colors = GenerateColors(skillLabels.Length);
+        
+        skillDatasets = new List<ChartDataset>
+        {
+            new()
+            {
+                Label = "Skill Level",
+                Data = skillValues,
+                BackgroundColor = colors.Select(c => $"rgba({c}, 0.7)").ToArray(),
+                BorderColor = "rgb(255, 255, 255)"
+            }
+        };
+    }
+
+    private void ConfigureChartOptions(List<SkillData> skillData)
+    {
+        var skillLevelNames = skillData.Select(s => s.SkillLevelName).ToArray();
+        var maxDisplayOrder = allSkillLevels.Keys.DefaultIfEmpty(4).Max();
+
+        chartOptions = new
+        {
+            responsive = true,
+            maintainAspectRatio = false,
+            scales = CreateScaleConfig(allSkillLevels, maxDisplayOrder),
+            plugins = CreatePluginConfig(skillLevelNames)
+        };
+    }
+
+
+
+    private object CreateScaleConfig(Dictionary<int, string> levelMappings, int maxDisplayOrder)
+    {
+        return new
+        {
+            r = new
+            {
+                beginAtZero = true,
+                max = maxDisplayOrder,
+                ticks = new
+                {
+                    stepSize = 1,
+                    callback = $"function(value) {{ const levelMap = {System.Text.Json.JsonSerializer.Serialize(levelMappings)}; return levelMap[value] || ''; }}"
+                }
+            }
+        };
+    }
+
+    private object CreatePluginConfig(string[] skillLevelNames)
+    {
+        return new
+        {
+            legend = new { position = "bottom" },
+            tooltip = new
+            {
+                callbacks = new
+                {
+                    label = $"function(context) {{ const levelNames = {System.Text.Json.JsonSerializer.Serialize(skillLevelNames)}; return context.label + ': ' + levelNames[context.dataIndex]; }}"
+                }
+            }
+        };
+    }
+
+    private void SetEmptyState(string label)
+    {
+        skillLabels = new[] { label };
+        skillDatasets = new List<ChartDataset>
+        {
+            new()
+            {
+                Label = "Skill Level",
+                Data = new[] { "0" },
+                BackgroundColor = new object[] { "rgba(128, 128, 128, 0.7)" },
+                BorderColor = "rgb(255, 255, 255)"
+            }
+        };
+        
+        chartOptions = new
+        {
+            responsive = true,
+            maintainAspectRatio = false,
+            plugins = new { legend = new { position = "bottom" } }
+        };
+    }
+
+    private static string[] GenerateColors(int count)
+    {
+        var colorPalette = new[]
+        {
+            "255, 99, 132",   // Red
+            "75, 192, 192",   // Teal
+            "255, 205, 86",   // Yellow
+            "201, 203, 207",  // Gray
+            "54, 162, 235",   // Blue
+            "153, 102, 255",  // Purple
+            "255, 159, 64",   // Orange
+            "255, 99, 71",    // Tomato
+            "50, 205, 50",    // Lime Green
+            "138, 43, 226"    // Blue Violet
+        };
+        
+        return Enumerable.Range(0, count)
+            .Select(i => colorPalette[i % colorPalette.Length])
+            .ToArray();
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+    #endregion
+
+    #region Helper Classes
+    private class SkillData
+    {
+        public string SkillName { get; set; } = string.Empty;
+        public string SkillLevelName { get; set; } = string.Empty;
+        public int DisplayOrder { get; set; }
+    }
+    #endregion
+}

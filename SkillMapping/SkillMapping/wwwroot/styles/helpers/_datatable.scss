@@ -1,0 +1,365 @@
+.p-datatable {
+  .p-datatable-striped {
+    .p-datatable-tbody > tr:nth-child(even) {
+      background: #fcfcfc;
+    }
+  }
+}
+
+.p-datatable-responsive {
+  .p-datatable-tbody > tr > td {
+    vertical-align: top;
+    border-width: 1px;
+    .p-column-title {   
+      display: none;
+    }
+  }
+}
+
+@media screen and (max-width: 40rem) {
+    .p-datatable {
+        .p-datatable-responsive {
+            .p-datatable-thead > tr > th,
+            .p-datatable-tfoot > tr > td {
+                display: none !important;
+            }
+
+            .p-datatable-tbody > tr > td {
+                text-align: left;
+                display: block;
+                width: 100%;
+                float: left;
+                clear: left;
+                // border: 0 none;
+                padding: 1rem;
+
+                .p-column-title {
+                    padding: .4rem;
+                    width: 100%;
+                    display: inline-block;
+                    margin: 0em 0em 0.6em 0em;
+                    font-weight: bold;
+                    background-color: #f8f9fa;
+                }
+
+                &:last-child {
+                    border-bottom: 1px solid var(--surface-d);
+                }
+            }
+        }
+    }
+}
+
+.p-datatable-doctor-card {
+  padding: 12px;
+  .p-card-body {
+    padding: 0 0.5rem;
+    .p-card-content {
+      padding: 0;
+    }
+  }
+}
+
+.mud-table-dense * .mud-table-row .mud-table-cell {
+    padding: 6px 24px 6px 24px;
+    padding-inline-start: 24px;
+    padding-inline-end: 24px;
+}
+
+.mud-custom-data-table {
+    display: flex;
+    flex-direction: column;
+    background: transparent;
+    box-shadow: none;
+
+    .mud-table-toolbar {
+
+    }
+
+    .mud-table-pagination-toolbar {
+      border: none;
+    }
+
+    .mud-table-container {
+      position: relative;
+      // margin-top: 60px;
+      // background-color: var(--mud-palette-surface);
+      border-radius: 10px;
+      max-height: fit-content;
+      margin-bottom: 24px;
+      
+      .mud-table-root {
+        background: #fff;
+      }
+    }
+
+    .table__toolbar__content {
+      display: flex; 
+      justify-content: space-between; 
+      align-items: center;
+
+      &--action {
+        display: flex; 
+        gap: 10px;
+
+        .mud-input-control-input-container {
+          background-color: #fff;
+          width: 320px;
+          border-radius: 7px;
+          border: 1px solid $border-color-light;
+          
+          .mud-input-text {
+            padding: 3px 10px;
+          }
+        }
+
+        .mud-table-pagination-toolbar {
+          height: 46px;
+        }
+      }
+    }
+
+    .table__toolbar__selection {
+      display: flex;
+      align-items: center;
+    }
+
+    .mud-table-cell {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 300px;
+        cursor: pointer;
+        
+        .mud-table-cell-checkbox {
+          .mud-checkbox-true, .mud-checkbox-null {
+            .mud-icon-root.mud-svg-icon {
+              fill: #2962F5;
+            }
+          }
+        }
+    }
+    
+    .mud-table-head {
+      @include tblHeader;
+      height: 44px;
+
+      .mud-table-sort-label, .mud-table-cell {
+        color: #fff;
+      }
+
+      .mud-table-cell {
+        border-right: 1px solid #2962F5 !important;
+        padding: 5px 16px;
+
+        .mud-table-sort-label {
+          width: 100%;
+
+          .mud-table-sort-label-icon {
+            display: none;
+          }
+          
+          .custom-table-sort-icon {
+            &-asc, &-desc {
+              svg path {
+                fill: #68FDFF;
+              }
+            }
+          }
+        }
+
+        .mud-table-cell-checkbox {
+          .mud-ripple-checkbox {
+            background: rgb(255, 255, 255);
+            color: rgb(255, 255, 255);
+            border-radius: 0px;
+            width: 17px;
+            height: 17px;
+            margin-left: 12px;
+          }
+          .mud-checkbox-true, .mud-checkbox-null {
+            background: rgb(255, 255, 255);
+            width: 17px;
+            height: 17px;
+            border-radius: 0px;
+            // margin-left: 3px;
+          }
+        }
+      }
+
+      .mud-table-row {
+        .mud-table-cell {
+          .mud-checkbox {
+            .mud-ripple-checkbox {
+              background: rgb(255, 255, 255);
+              color: rgb(255, 255, 255);
+              border-radius: 0px;
+              width: 17px;
+              height: 17px;
+              margin-left: 9px;
+            }
+            .mud-checkbox-true, .mud-checkbox-null {
+              background: rgb(255, 255, 255);
+              width: 17px;
+              height: 17px;
+              border-radius: 0px;
+              // margin-left: 3px;
+            }
+            .mud-checkbox-false {
+              .mud-svg-icon {
+                  fill: var(--Neutral-Palette-Border-Default, #A5B3CA)
+              }
+            }
+            .mud-checkbox-true, .mud-checkbox-null {
+                .mud-svg-icon {
+                    fill: var(--Primary-Palette-Surface-Default, #2962F5);
+                }
+            }
+          }
+        }
+
+        .sort-direction-icon {
+          opacity: 1;
+          transform: rotate(0deg) !important;
+
+          .mud-svg-icon {
+            fill: transparent;
+            display: block;
+            background-color: #fff;
+            mask-image: url('/images/SVG/i-sort-none.svg');
+            mask-repeat: no-repeat;
+            mask-size: contain;
+            -webkit-mask-image: url('/images/SVG/i-sort-none.svg'); /* For Safari */
+            -webkit-mask-repeat: no-repeat;
+            -webkit-mask-size: contain;
+          }
+        }
+
+        .mud-direction-asc, .mud-direction-desc {
+          transform: rotate(0deg) !important;
+
+          .mud-svg-icon {
+            fill: transparent;
+            display: block;
+            background-color: #68fdff;
+            mask-image: url('/images/SVG/i-sort-none.svg');
+            mask-repeat: no-repeat;
+            mask-size: contain;
+            -webkit-mask-image: url('/images/SVG/i-sort-none.svg'); /* For Safari */
+            -webkit-mask-repeat: no-repeat;
+            -webkit-mask-size: contain;
+          }
+        }
+        .mud-direction-asc {
+          .mud-svg-icon {
+            mask-image: url('/images/SVG/i-sort-asc.svg');
+            -webkit-mask-image: url('/images/SVG/i-sort-asc.svg'); /* For Safari */
+          }
+        }
+        .mud-direction-desc {
+          .mud-svg-icon {
+            mask-image: url('/images/SVG/i-sort-desc.svg');
+            -webkit-mask-image: url('/images/SVG/i-sort-desc.svg'); /* For Safari */
+          }
+        }
+
+        .mud-sort-index {
+          display: none;
+        }
+      }
+    }
+
+    .mud-table-body {
+      .mud-table-row {
+        height: 36px;
+      }
+
+      .mud-table-cell {
+        border: 1px solid #DEEEFF;
+        border-right: none !important;
+
+        .mud-checkbox {
+          .mud-ripple-checkbox {
+            background: rgb(255, 255, 255);
+            color: rgb(255, 255, 255);
+            border-radius: 0px;
+            width: 17px;
+            height: 17px;
+          }
+          .mud-checkbox-true, .mud-checkbox-null {
+            background: rgb(255, 255, 255);
+            width: 17px;
+            height: 17px;
+            border-radius: 0px;
+            // margin-left: 3px;
+          }
+        
+          .mud-checkbox-false {
+              .mud-svg-icon {
+                  fill: var(--Neutral-Palette-Border-Default, #A5B3CA)
+              }
+          }
+          .mud-checkbox-true, .mud-checkbox-null {
+              .mud-svg-icon {
+                  fill: var(--Primary-Palette-Surface-Default, #2962F5);
+              }
+          }
+        }
+      }
+    }
+
+    .mud-table-root .mud-table-body .mud-table-cell {
+        padding: 0 24px !important;
+    }
+
+    .mud-icon-button {
+        // padding: 0 !important;
+    }
+
+    .mud-table-pagination-last-button, .mud-table-pagination-first-button {
+      display: none;
+    }
+
+    .mud-table-pagination-actions {
+      .mud-button-root:first-child, .mud-button-root:last-child {
+        display: none;
+      }
+    }
+}
+
+.table--role-anagement {
+  .mud-table-container {
+    margin-top: 60px;
+  }
+  .mud-table-body {
+    .mud-table-cell:nth-child(3) {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: normal;
+      vertical-align: top;
+      max-width: 100%;
+      min-height: 4.5em;
+      border-bottom: none;
+    }
+  }
+}
+
+.table--uer-anagement {
+  .mud-table-container {
+    margin-top: 60px;
+  }
+}
+
+.table--role-fit-nalysis {
+    .mud-table-cell {
+        position: relative;
+    }
+}
+.aGMasterData__view, .skill__view, .employee__view, .skillRequest__view, .skill-required__view, .job__view, .quest__view, .badge__view {
+    .mud-table-toolbar {
+        padding: 0;
+    }
+}

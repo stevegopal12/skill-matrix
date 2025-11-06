@@ -1,0 +1,222 @@
+﻿@using SkillMapping.Client.Components.Popup
+@using SkillMapping.Client.Pages
+@using SkillMapping.Client.Services.Generic
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Shared.DTOs
+@using SkillMapping.Shared.DTOs.FileManagers
+@using SkillMapping.Shared.Utilities
+@using Newtonsoft.Json.Linq
+
+@inject IFileService _fileService
+@inject UploadFileState _uploadFileState
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject UploadFileStateService UploadFileState
+@inherits PageBase
+<div class="voyage-import-dialog">
+
+    <AntiforgeryToken />
+    <div class="voyage-import-dialog__import">
+        <MudStack Style="width: 100%">
+            <MudFileUpload T="IBrowserFile"
+                           @ref="@_fileUpload"
+                           OnFilesChanged="OnInputFileChanged"
+                           Hidden="@false"
+                           InputClass="absolute mud-width-full mud-height-full overflow-hidden z-10"
+                           InputStyle="opacity:0"
+                           Disabled="_haveFile"
+                           tabindex="-1"
+                           MaximumFileCount="1"
+                           @ondrop="@ClearDragClass"
+                           @ondragenter="@SetDragClass"
+                           @ondragleave="@ClearDragClass"
+                           @ondragend="@ClearDragClass"
+                           Accept="@_acceptTypes">
+                <ActivatorContent>
+                    <MudPaper Height="300px"
+                              Outlined="true"
+                              Class="@($"{_dragClass} {( _haveFile ? "disabled-upload" : "" )}")">
+                        <div class="voyage-import-dialog__import-content">
+                            @if (_haveFile)
+                            {
+                                <MudIcon Icon="icon--upload-unenable" />
+                            }
+                            else
+                            {
+                                <MudIcon Icon="icon--upload" />
+                            }
+
+                            <div class="voyage-import-dialog__import-content-text">
+                                <div class="voyage-import-dialog__import-text--drop">
+                                    Drop to upload or
+                                </div>
+                                <div class="voyage-import-dialog__import-text--click">
+                                    click to browse file
+                                </div>
+                            </div>
+                        </div>
+                    </MudPaper>
+                </ActivatorContent>
+            </MudFileUpload>
+
+            @if (!string.IsNullOrEmpty(_errorMessage))
+            {
+                <div class="text-danger mt-2">@_errorMessage</div>
+            }
+        </MudStack>
+    </div>
+
+
+    @if (_isUploading == true)
+    {
+        <MudProgressLinear Color="Color.Success"
+                           Rounded="true"
+                           Size="Size.Large"
+                           Value="@_uploadFileState.CurrentValue">
+            <div class="voyage-import-dialog__progress">
+                <div class="voyage-import-dialog__progress-text">
+                    @_fileNames
+                </div>
+                <div class="voyage-import-dialog__progress-status">
+                    <div class="voyage-import-dialog__progress-text">
+                        @{
+                            string _progressStatus = "Uploading...";
+                        }
+                        @if (_uploadFileState.CurrentValue == 100)
+                        {
+                            _progressStatus = "Completed";
+                            _fileUploaded = true;
+                        }
+                        else
+                        {
+                            _progressStatus = "Uploading...";
+                        }
+                        @_progressStatus
+                    </div>
+                    @if (_uploadFileState.CurrentValue == 100)
+                    {
+                        <MudIconButton Icon="icon--trashcan"
+                                       OnClick="@(() => ClearAsync(_fileUploadedUid))" />
+                    }
+                </div>
+            </div>
+        </MudProgressLinear>
+    }
+
+</div>
+
+
+
+@code {
+    private const string DefaultDragClass = "relative rounded-lg border-2 border-dashed pa-4 mt-4 mud-width-full mud-height-full";
+    private string _dragClass = DefaultDragClass;
+    private string _fileNames = "";
+    private bool _isUploading = false;
+    private bool _haveFile = false;
+    private string _acceptTypes = "image/png,image/jpeg,image/jpg,image/gif";
+    private string _errorMessage = "";
+    private MudFileUpload<IBrowserFile>? _fileUpload;
+
+    private bool _fileUploaded = false;
+    private Guid _fileUploadedUid = new Guid();
+
+    const long maxFileSize = 10 * 1024 * 1024; // 10MB
+    const long chunkSize = 1 * 1024 * 1024; // 1MB chunks
+
+    IBrowserFile? _files;
+    private MudFileUpload<IBrowserFile> _fileUploadTemplate;
+
+    protected override void OnInitialized()
+    {
+        SetDragClass();
+        _uploadFileState.OnStateChanged += () =>
+        {
+            if (_isUploading)
+            {
+                _fileUploaded = true;
+            }
+            StateHasChanged();
+        };
+    }
+
+
+    private async Task ClearAsync(Guid fileUploadedUid)
+    {
+        await _fileService.DeleteAsync(fileUploadedUid);
+        _isUploading = false;
+        _haveFile = false;
+        _fileNames = "";
+        // if (OnFileUploaded.HasDelegate)
+        //     await OnFileUploaded.InvokeAsync(null);
+        UploadFileState.Clear();
+        await (_fileUpload?.ClearAsync() ?? Task.CompletedTask);
+        _fileUploaded = false;
+        ClearDragClass();
+        SetDragClass();
+        StateHasChanged();
+    }
+
+    private async Task<string> GetCsrfToken()
+    {
+        return await JSRuntime.InvokeAsync<string>("getAntiforgeryToken");
+    }
+
+    private async Task OnInputFileChanged(InputFileChangeEventArgs e)
+    {
+        var csrfToken = await GetCsrfToken();
+        ClearDragClass();
+        _errorMessage = "";
+        var file = e.File;
+        if (file != null)
+        {
+            if (file.Size > maxFileSize || (!_acceptTypes.Split(',').Contains(file.ContentType, StringComparer.OrdinalIgnoreCase)))
+            {
+                _errorMessage = "Only allow uploading files: PNG, JPG, JPEG, GIF (maximum 10 MB).";
+                await (_fileUpload?.ClearAsync() ?? Task.CompletedTask);
+                SetDragClass();
+                await _fileUpload.OpenFilePickerAsync();
+                StateHasChanged();
+                return;
+            }
+            _fileNames = file.Name;
+            _isUploading = true;
+            _haveFile = true;
+
+            var response = await _fileService.HandleUploadFileInChunks(file, chunkSize, csrfToken);
+            if (response != null)
+            {
+                var fileUpdatedResponse = JsonHelper.DeserializeData<FileDTO>(response.Data);
+                _fileUploadedUid = fileUpdatedResponse.FileUID;
+                _fileUploaded = true;
+                // if (OnFileUploaded.HasDelegate)
+                //     await OnFileUploaded.InvokeAsync(fileUpdatedResponse);
+                UploadFileState.File = fileUpdatedResponse;
+            }
+        }
+        else
+        {
+            _fileUploaded = false;
+            await (_fileUpload?.ClearAsync() ?? Task.CompletedTask);
+            ClearDragClass();
+            return;
+        }
+        StateHasChanged();
+    }
+    private void SetDragClass()
+    {
+        _dragClass = $"{DefaultDragClass} mud-border-primary";
+        StateHasChanged();
+    }
+
+    private void ClearDragClass()
+    {
+        _dragClass = DefaultDragClass;
+        StateHasChanged();
+    }
+
+    // private void SetDragClass()
+    //     => _dragClass = $"{DefaultDragClass} mud-border-primary";
+
+    // private void ClearDragClass()
+    //     => _dragClass = DefaultDragClass;
+
+}

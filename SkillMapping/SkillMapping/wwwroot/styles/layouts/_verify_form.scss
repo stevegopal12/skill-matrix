@@ -1,0 +1,83 @@
+﻿.verify-form {
+    padding: 35px 60px;
+    background: white;
+    border-radius: 8px;
+
+    &__content {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 37px;
+    }
+
+    &__icon {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+
+    &__message {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    &__notification {
+        font-family: 'Noto Sans', sans-serif;
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 25.2px;
+        text-align: center;
+        text-underline-position: from-font;
+        text-decoration-skip-ink: none;
+        color: #21272D;
+        margin-bottom: 0;
+    }
+
+    &__description {
+        font-family: 'Noto Sans', sans-serif;
+        font-size: 14px;
+        font-weight: 400;
+        line-height: 21px;
+        text-align: center;
+        text-underline-position: from-font;
+        text-decoration-skip-ink: none;
+        color: #394049;
+        margin-bottom: 0;
+    }
+
+    &__actions {
+        width: 100%;
+    }
+
+    &__button {
+        padding: 10px 24px;
+        background: linear-gradient(70.15deg, #066BFC 16.67%, #5EA1FD 100%);
+        border-radius: 6px;
+        border: none;
+        cursor: pointer;
+        width: 100%;
+
+        &-label {
+            font-family: 'Noto Sans', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            line-height: 21px;
+            text-align: center;
+            text-underline-position: from-font;
+            text-decoration-skip-ink: none;
+            color: #FFFFFF;
+        }
+    }
+}
+
+// Custom Mud
+.profile-settings__body .mud-select {
+    padding-left: 8px;
+}
+
+.category-dialog {
+    .mud-select {
+        width: 100%;
+    }
+}

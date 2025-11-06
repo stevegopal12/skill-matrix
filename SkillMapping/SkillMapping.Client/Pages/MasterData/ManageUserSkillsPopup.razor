@@ -1,0 +1,416 @@
+@using SkillMapping.Shared.DTOs.UserSkill
+@using SkillMapping.Shared.DTOs.Employees
+@using SkillMapping.Shared.DTOs
+@using SkillMapping.Shared.DTOs.MasterData
+@using SkillMapping.Client.Services.UserSkill
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Client.Components.Popup
+@using MudBlazor
+@using Microsoft.AspNetCore.Components.Forms
+@using System.Threading
+@inject IUserSkillService UserSkillService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject ISkillService SkillService
+@inject IMasterDataService MasterDataService
+
+<MudDialog ContentStyle="box-sizing: border-box; min-width: 900px; background-color: aliceblue; padding: 24px; margin: 0;" class="mud-dialog-width-lg category-dialog">
+    <DialogContent>
+        <div class="vessel-title-dialog">
+            <div class="dialog-title">
+                Manage Skills for @(selectedUser?.UserName ?? "User")
+            </div>
+
+            <MudIconButton Icon="@Icons.Material.Outlined.Close" OnClick="@HandleCancel"
+                           Class="mud-button-close">
+            </MudIconButton>
+        </div>
+
+        @if (selectedUser != null)
+        {
+            <div class="d-flex flex-column gap-4">
+                <!-- Current Skills Table -->
+                <div>
+                    <h6 class="mb-3">Current Skills</h6>
+                    @if (currentSkills != null && currentSkills.Any())
+                    {
+                        <MudTable Items="@paginatedSkills" Bordered="true" Class="mud-custom-data-table mb-4" >
+                            <HeaderContent>
+                                <MudTh>Skill Name</MudTh>
+                                <MudTh>Skill Level</MudTh>
+                                <MudTh>Certification</MudTh>
+                                <MudTh>Status</MudTh>
+                                <MudTh>Actions and Reason</MudTh>
+                            </HeaderContent>
+                            <RowTemplate Context="skill">
+                                <MudTd>@skill.SkillName</MudTd>
+                                <MudTd>@skill.SkillLevelName</MudTd>
+                                <MudTd>
+                                    <span class="@(string.IsNullOrEmpty(skill.Certification) ? "text-muted" : "")">
+                                        @FormatCertification(skill.Certification)
+                                    </span>
+                                </MudTd>
+                                <MudTd>
+                                    <MudChip T="string" Color="@GetStatusColor(skill.StatusName)" 
+                                             Size="Size.Small">
+                                        @skill.StatusName
+                                    </MudChip>
+                                </MudTd>
+                                <MudTd>
+                                    @if (skill.StatusName == "Pending")
+                                    {
+                                        <MudIconButton Icon="@Icons.Material.Outlined.Delete" 
+                                                     Size="Size.Small" 
+                                                     Color="Color.Error"
+                                                     OnClick="@(() => ShowDeleteConfirmationAsync(skill.Id, skill.SkillName))" />
+                                    }
+                                    @if (skill.RejectionReason != null)
+                                    {
+                                        @skill.RejectionReason
+                                    }
+                                </MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                        
+                        @* Pagination Controls *@
+                        @if (totalPages > 1)
+                        {
+                            <div class="d-flex justify-content-between align-items-center mt-3">
+                                <MudText Typo="Typo.body2">
+                                    Showing @((currentPage - 1) * pageSize + 1) to @(Math.Min(currentPage * pageSize, totalSkills)) of @totalSkills skills
+                                </MudText>
+                                <MudPagination Count="totalPages" Selected="currentPage" SelectedChanged="GoToPage" 
+                                             Class="ma-4" ShowFirstButton="true" ShowLastButton="true" />
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <MudAlert Severity="Severity.Info" Class="mb-4">
+                            No skills found for this user.
+                        </MudAlert>
+                    }
+                </div>
+
+                <!-- Request New Skill Form -->
+                <div>
+                    <h6 class="mb-3">Request New Skill</h6>
+                    <EditForm EditContext="@_editContext" OnValidSubmit="HandleSubmitAsync" OnInvalidSubmit="HandleInvalidSubmit">
+                        <DataAnnotationsValidator />
+
+                        <div class="form-container gap-4 d-flex flex-column">
+                            <div class="form-group">
+                                <label class="form-label col-3">Skill</label>
+                                <MudSelect @bind-Value="selectedSkillId" T="Guid?" Placeholder="Choose a skill" Variant="Variant.Outlined" Class="w-100">
+                                    @if (skills != null)
+                                    {
+                                        @foreach (var skill in skills)
+                                        {
+                                            <MudSelectItem T="Guid?" Value="@((Guid?)skill.SkillId)">@skill.SkillName</MudSelectItem>
+                                        }
+                                    }
+                                </MudSelect>
+                                <ValidationMessage For="() => _input.SkillId" class="text-danger pt-1" />
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label col-3">Skill Level</label>
+                                <MudSelect @bind-Value="selectedSkillLevelId" T="Guid?" Placeholder="Choose a skill level" Variant="Variant.Outlined" Class="w-100">
+                                    @if (skillLevels != null)
+                                    {
+                                        @foreach (var level in skillLevels)
+                                        {
+                                            <MudSelectItem T="Guid?" Value="@((Guid?)level.Id)">@level.DisplayValue</MudSelectItem>
+                                        }
+                                    }
+                                </MudSelect>
+                                <ValidationMessage For="() => _input.SkillLevelId" class="text-danger pt-1" />
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label col-3">Certification</label>
+                                <MudTextField @bind-Value="_input.Certification" 
+                                             Placeholder="Enter certification details (optional)"
+                                             Variant="Variant.Outlined"
+                                             Class="w-100" />
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-right gap-2 mt-4">
+                            <MudButton OnClick="HandleCancel" Variant="Variant.Outlined">
+                                Cancel
+                            </MudButton>
+                            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" 
+                                       Disabled="!_isSaveEnabled || _isLoading || !IsFormValid">
+                                @if (_isLoading)
+                                {
+                                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                                }
+                                Submit Request
+                            </MudButton>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        }
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter] public EmployeeDTO? selectedUser { get; set; }
+
+    private EditContext _editContext = default!;
+    private bool _isLoading = false;
+    private bool _isSaveEnabled = true;
+    private Timer? _validationTimer;
+    private List<UserSkillDTO> currentSkills = new();
+    private List<UserSkillDTO> paginatedSkills = new();
+    private CreateUserSkillRequestDTO _input = new();
+    private int currentPage = 1;
+    private int pageSize = 5;
+    private int totalSkills = 0;
+    private int totalPages = 0;
+    
+    // Local dropdown data
+    private List<SkillDTO> skills = new();
+    private List<MasterDataDTO> skillLevels = new();
+    
+    // Nullable binding variables for dropdowns
+    private Guid? selectedSkillId;
+    private Guid? selectedSkillLevelId;
+
+    private bool IsFormValid => selectedUser?.UserProfileId != null && 
+                               selectedUser.UserProfileId != Guid.Empty &&
+                               selectedSkillId.HasValue && selectedSkillId != Guid.Empty &&
+                               selectedSkillLevelId.HasValue && selectedSkillLevelId != Guid.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        InitializeForm();
+        await LoadDropdownDataAsync();
+        await LoadCurrentSkillsAsync();
+        StartValidationTimer();
+    }
+
+    public void Dispose()
+    {
+        _validationTimer?.Dispose();
+    }
+
+    private void InitializeForm()
+    {
+        _editContext = new EditContext(_input);
+    }
+
+    private void StartValidationTimer()
+    {
+        _validationTimer = new Timer(_ => InvokeAsync(StateHasChanged), null, 0, 200);
+    }
+
+    private async Task LoadDropdownDataAsync()
+    {
+        try
+        {
+            // Load skills
+            var skillsResult = await SkillService.GetAllAsync();
+            skills = skillsResult?.ToList() ?? new List<SkillDTO>();
+
+            // Load skill levels
+            var levelsResult = await MasterDataService.GetAllExceptIsDeletedAsync();
+            skillLevels = levelsResult?.Where(x => x.TypeEnum == "SkillLevel")?.ToList() ?? new List<MasterDataDTO>();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading dropdown data: {ex.Message}");
+        }
+    }
+
+    private async Task LoadCurrentSkillsAsync()
+    {
+        if (selectedUser?.UserProfileId == null) return;
+
+        currentSkills = await UserSkillService.LoadUserSkillsAsync(selectedUser.UserProfileId.Value);
+        UpdatePagination();
+    }
+    
+    private void UpdatePagination()
+    {
+        totalSkills = currentSkills.Count;
+        totalPages = (int)Math.Ceiling((double)totalSkills / pageSize);
+        
+        if (currentPage > totalPages && totalPages > 0)
+            currentPage = totalPages;
+        if (currentPage < 1)
+            currentPage = 1;
+            
+        paginatedSkills = GetPaginatedSkills(currentSkills, currentPage, pageSize);
+    }
+    
+    private void GoToPage(int page)
+    {
+        if (page >= 1 && page <= totalPages)
+        {
+            currentPage = page;
+            paginatedSkills = GetPaginatedSkills(currentSkills, currentPage, pageSize);
+            StateHasChanged();
+        }
+    }
+
+    private async Task HandleSubmitAsync(EditContext editContext)
+    {
+        if (!editContext.Validate() || !ValidateUser())
+        {
+            return;
+        }
+
+        try
+        {
+            SetLoadingState(true);
+            
+            var request = CreateSkillRequest();
+            var response = await UserSkillService.CreateRequestAsync(request);
+            
+            await HandleSubmitResultAsync(response);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+            _isSaveEnabled = true;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private bool ValidateUser()
+    {
+        if (selectedUser?.UserProfileId == null)
+        {
+            Snackbar.Add("Invalid user profile.", Severity.Warning);
+            return false;
+        }
+        return true;
+    }
+
+    private void SetLoadingState(bool loading)
+    {
+        _isLoading = loading;
+        _isSaveEnabled = !loading;
+    }
+
+    private CreateUserSkillRequestDTO CreateSkillRequest()
+    {
+        var request = new CreateUserSkillRequestDTO
+        {
+            UserProfileId = selectedUser!.UserProfileId!.Value,
+            SkillId = selectedSkillId!.Value,
+            SkillLevelId = selectedSkillLevelId!.Value,
+            Certification = _input.Certification
+        };
+        return request;
+    }
+
+    private async Task HandleSubmitResultAsync(BaseResponse response)
+    {
+        if (response?.StatusCode == 200)
+        {
+            Snackbar.Add("Skill request created successfully!", Severity.Success);
+            await ResetFormAsync();
+        }
+        else
+        {
+            Snackbar.Add($"Error creating request: {response?.Message}", Severity.Error);
+            _isSaveEnabled = true;
+        }
+    }
+
+    private async Task ResetFormAsync()
+    {
+        await LoadCurrentSkillsAsync();
+        ResetForm();
+    }
+
+    private void ResetForm()
+    {
+        _input = new CreateUserSkillRequestDTO();
+        selectedSkillId = null;
+        selectedSkillLevelId = null;
+        _editContext = new EditContext(_input);
+        _isSaveEnabled = true; // Reset save button state
+        _isLoading = false; // Reset loading state
+    }
+
+    private void HandleInvalidSubmit(EditContext editContext)
+    {
+        // Handle invalid submit - could add specific validation feedback here
+    }
+
+    private void HandleCancel()
+    {
+        MudDialog?.Cancel();
+    }
+
+    private async Task ShowDeleteConfirmationAsync(Guid skillId, string skillName)
+    {
+        var message = FormatDeleteConfirmationMessage(skillName);
+        var parameters = OpenDialogConstants.UDM_ConfirmDelete(message);
+        
+        var options = new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false };
+        var dialog = await DialogService.ShowAsync<StatusPopup>("", parameters, options);
+        var result = await dialog.Result;
+        
+        if (!result.Canceled)
+        {
+            await DeleteSkillRequestAsync(skillId);
+        }
+    }
+
+    private async Task DeleteSkillRequestAsync(Guid skillRequestId)
+    {
+        var response = await UserSkillService.DeleteRequestAsync(skillRequestId);
+        
+        if (response?.StatusCode == 200)
+        {
+            Snackbar.Add("Skill request deleted successfully!", Severity.Success);
+            await LoadCurrentSkillsAsync();
+        }
+        else
+        {
+            Snackbar.Add($"Error deleting request: {response?.Message}", Severity.Error);
+        }
+    }
+
+    // Utility methods
+    private List<UserSkillDTO> GetPaginatedSkills(List<UserSkillDTO> skills, int currentPage, int pageSize)
+    {
+        return skills
+            .Skip((currentPage - 1) * pageSize)
+            .Take(pageSize)
+            .ToList();
+    }
+
+    private Color GetStatusColor(string statusName)
+    {
+        return statusName switch
+        {
+            "Approved" => Color.Success,
+            "Pending" => Color.Warning,
+            _ => Color.Error
+        };
+    }
+
+    private string FormatCertification(string? certification)
+    {
+        return !string.IsNullOrEmpty(certification) 
+            ? certification 
+            : "No certification";
+    }
+
+    private string FormatDeleteConfirmationMessage(string skillName)
+    {
+        return $"Are you sure you want to delete the skill request for '{skillName}'?";
+    }
+}

@@ -1,0 +1,48 @@
+﻿@page "/dynamicColumn"
+@using System.Reflection
+
+@inherits PageBase
+
+
+<MudTable Items="rows" Dense="true">
+    <HeaderContent>
+        @foreach (var column in columns)
+        {
+            <MudTh>@column</MudTh>
+        }
+    </HeaderContent>
+
+    <RowTemplate Context="row">
+        @foreach (var column in columns)
+        {
+            <MudTd>@row.Data[column]</MudTd>
+        }
+    </RowTemplate>
+</MudTable>
+
+<MudButton Color="Color.Primary" OnClick="LoadDynamicData">Load Data</MudButton>
+
+@code {
+    public class DynamicRow
+    {
+        public Dictionary<string, object> Data { get; set; } = new();
+    }
+
+    private List<string> columns = new();
+    private List<DynamicRow> rows = new();
+    private bool selectAll = false;
+    List<Dictionary<string, object>> jsonData = new();
+
+    private async Task LoadDynamicData()
+    {
+        // Example: Fetching dynamic data
+        jsonData.Add(new() { { "ID", jsonData.Count() + 1 }, { "Name", "Alice" }, { "Age", 25 } });
+        jsonData.Add(new() { { "ID", jsonData.Count() + 1 }, { "Name", "Bob" }, { "Age", 30 } });
+
+        // Get dynamic columns
+        columns = jsonData.First().Keys.ToList();
+
+        // Convert to DynamicRow model
+        rows = jsonData.Select(d => new DynamicRow { Data = d }).ToList();
+    }
+}

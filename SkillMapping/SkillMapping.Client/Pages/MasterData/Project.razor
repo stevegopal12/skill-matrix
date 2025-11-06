@@ -1,0 +1,165 @@
+﻿@using SkillMapping.Client.Components.Popup
+@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Shared.DTOs.MasterData
+
+@page "/projects"
+@inject IJobService jobService
+@inject IProjectService projectService
+@inject JobStateService JobState
+@inherits PageBase
+
+
+    <MudDataGrid Items="projects" 
+                 Filterable="true" 
+                 FilterMode="@_filterMode" 
+                 FilterCaseSensitivity="@_caseSensitivity"
+                 Dense="true" 
+                 Hover="true" 
+                 Bordered="false" 
+                 @bind-SelectedItem="selectedProject" 
+                 Class="mud-custom-data-table">
+        <ToolBarContent>
+            <MudText Typo="Typo.h6">Project Information</MudText>
+            <MudSpacer />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" ButtonType="ButtonType.Submit" OnClick="AddProject" Class="ml-3 text-transform-none">
+                Add New
+            </MudButton>
+        </ToolBarContent>
+
+        <Columns>
+            <PropertyColumn Property="x => x.Name" Title="Name" />
+            <PropertyColumn Property="x => x.Description" Title="Description" />
+            <TemplateColumn Title="Actions" Filterable="false" Sortable="false">
+                <CellTemplate>
+                    <MudIconButton OnClick="@(() => EditProjectAction(context.Item))" Icon="@Icons.Material.Outlined.Edit" Variant="Variant.Text" Color="Color.Dark">Edit</MudIconButton>
+                    <MudIconButton OnClick="@(() => ManageProjectUsers(context.Item))" Icon="@Icons.Material.Outlined.Group" Variant="Variant.Text" Color="Color.Info">Manage Users</MudIconButton>
+                    <MudIconButton OnClick="@(() => DeleteProjectAction(context.Item))" Icon="@Icons.Material.Outlined.Delete" Variant="Variant.Text" Color="Color.Error">Delete</MudIconButton>
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+
+        <PagerContent>
+            <MudDataGridPager T="JobDTO" />
+        </PagerContent>
+    </MudDataGrid>
+
+@code {
+    // ================= STATE =================
+    bool isLoading = true;
+    
+    // List data
+    private IEnumerable<JobDTO> projects;
+    private IEnumerable<JobDTO> allProjects;
+
+    // Model
+    private JobDTO selectedProject = null;
+    private JobDTO projectModel = new JobDTO();
+
+    // MudDataGrid filter properties
+    private DataGridFilterMode _filterMode = DataGridFilterMode.Simple;
+    private DataGridFilterCaseSensitivity _caseSensitivity = DataGridFilterCaseSensitivity.Default;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProjects();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadProjects()
+    {
+        try
+        {
+            // Load ALL projects using GetAllPagingAsync with int.MaxValue
+            var response = await projectService.GetAllPagingAsync(1, int.MaxValue);
+            if (response?.Items != null)
+            {
+                allProjects = response.Items;
+                projects = allProjects;
+            }
+            else
+            {
+                projects = new List<JobDTO>();
+                allProjects = new List<JobDTO>();
+            }
+        }
+        catch
+        {
+            projects = new List<JobDTO>();
+            allProjects = new List<JobDTO>();
+        }
+    }
+
+    private async Task AddProject()
+    {
+        var options = new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false };
+        var parameters = new DialogParameters<JobEdit>
+        {
+            { x => x.action, "Add" }
+        };
+        var dialog = await DialogService.ShowAsync<JobEdit>("Add Project", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            await LoadProjects();
+        }
+    }
+
+    private async Task EditProjectAction(JobDTO project)
+    {
+        selectedProject = project;
+        if (selectedProject == null) return;
+
+        var options = new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false };
+        var parameters = new DialogParameters<JobEdit>
+        {
+            { x => x.action, "Edit" },
+            { x => x.Input, selectedProject }
+        };
+        var dialog = await DialogService.ShowAsync<JobEdit>("Edit Project", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            await LoadProjects();
+        }
+    }
+
+    private async Task DeleteProjectAction(JobDTO project)
+    {
+        var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_ConfirmDelete($"Are you sure you want to delete '{project.Name}'?"));
+        if (confirm?.Canceled == true) return;
+
+        await projectService.DeleteAsync(project.Id);
+        await LoadProjects();
+    }
+    private async Task ManageProjectUsers(JobDTO project)
+    {
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true,
+            BackdropClick = false,
+            MaxWidth = MaxWidth.Medium,
+            FullWidth = true
+        };
+        var parameters = new DialogParameters<ProjectUserManagementPopup>
+        {
+            { x => x.ProjectId, project.Id },
+            { x => x.ProjectName, project.Name }
+        };
+        var dialog = await DialogService.ShowAsync<ProjectUserManagementPopup>("Manage Project Users", parameters, options);
+        var result = await dialog.Result;
+    }
+
+   
+}

@@ -1,0 +1,329 @@
+﻿@page "/talents"
+
+@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.Services.Employee
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Client.Components.Popup
+@using SkillMapping.Shared.DTOs.MasterData
+@using SkillMapping.Shared.DTOs.Employees
+@using SkillMapping.Shared.DTOs.Paging
+@using Microsoft.AspNetCore.Components.Web
+@inject JobStateService JobState
+@inject DepartmentStateService DepartmentState
+@inject SkillStateService SkillState
+@inject IJobService JobService
+@inject IMasterDataService _aGMasterDataService
+@inject IEmployeeService EmployeeService
+@inject IDialogService DialogService
+
+@implements IDisposable
+
+
+    <h2 class="text-center font-bold mb-3">Explore and Discover Talent</h2>
+
+    <div class="card p-4 mb-4" style="margin: auto;">
+        <div class="d-flex align-items-center gap-3">
+            <div class="d-flex gap-3" style="flex: 2;">
+                <div class="w-100">
+                    <DropdownDepartment></DropdownDepartment>
+                </div>
+                <div class="w-100">
+                    <DropdownSkill ShowAllSkillsOption="true"></DropdownSkill>
+                </div>
+            </div>
+
+            <div style="flex: 1;">
+                <UserNameSearch OnSearch="OnUsernameSearch" />
+            </div>
+        </div>
+    </div>
+
+    <MudDataGrid Items="employees" 
+                 Filterable="true" 
+                 FilterMode="@_filterMode" 
+                 FilterCaseSensitivity="@_caseSensitivity"
+                 Dense="true" 
+                 Hover="true" 
+                 Bordered="false" 
+                 @bind-SelectedItem="selectedEmployee" 
+                 Class="mud-custom-data-table">
+        <Columns>
+            <PropertyColumn Property="x => x.UserName" Title="Employee Name" />
+            <PropertyColumn Property="x => x.Email" Title="Email" />
+            <PropertyColumn Property="x => x.DepartmentName" Title="Department" />
+            <PropertyColumn Property="x => x.JobTitle" Title="Job Title" />
+            <TemplateColumn Title="Skills" Filterable="false">
+                <CellTemplate>
+                    @GetSkillsDisplayText(context.Item.Skills)
+                </CellTemplate>
+            </TemplateColumn>
+            <TemplateColumn Title="Actions" Filterable="false" Sortable="false">
+                <CellTemplate>
+                    <MudIconButton Icon="@Icons.Material.Outlined.ManageAccounts" Size="Size.Small" Color="Color.Primary"
+                        OnClick="@((e) => ShowManageSkills(context.Item, e))" Tooltip="Manage Skills" />
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+
+        <PagerContent>
+            <MudDataGridPager T="EmployeeDTO" />
+        </PagerContent>
+    </MudDataGrid>
+
+
+@code {
+    private const int DEFAULT_PAGE_SIZE = 10;
+    private const int MAX_SKILLS_DISPLAY = 5;
+
+
+    private bool isLoading = true;
+    private List<EmployeeDTO> employees = new();
+    private List<EmployeeDTO> allEmployees = new();
+    private int currentPage = 1;
+    private int pageSize = DEFAULT_PAGE_SIZE;
+    private int totalItems;
+
+    private int totalPages => (int)Math.Ceiling((double)totalItems / pageSize);
+
+    // Model
+    private EmployeeDTO selectedEmployee = null;
+
+    // MudDataGrid filter properties
+    private DataGridFilterMode _filterMode = DataGridFilterMode.Simple;
+    private DataGridFilterCaseSensitivity _caseSensitivity = DataGridFilterCaseSensitivity.Default;
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        SubscribeToStateChanges();
+        await LoadEmployeesAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    public void Dispose()
+    {
+        UnsubscribeFromStateChanges();
+        GC.SuppressFinalize(this);
+    }
+
+    private async Task OnPageChanged(int newPage)
+    {
+        currentPage = newPage;
+        await LoadEmployeesWithCurrentFiltersAsync();
+    }
+
+    private async Task OnUsernameSearch(string username)
+    {
+        currentPage = 1;
+        await LoadEmployeesWithFiltersAsync(username: username);
+    }
+
+    private async Task UpdateSelectedDepartment()
+    {
+        currentPage = 1;
+        await LoadEmployeesWithCurrentFiltersAsync();
+        StateHasChanged();
+    }
+
+    private async Task UpdateSelectedSkill()
+    {
+        currentPage = 1;
+        await LoadEmployeesWithCurrentFiltersAsync();
+        StateHasChanged();
+    }
+
+    private async Task LoadEmployeesAsync()
+    {
+        try
+        {
+            // Load ALL employees using GetAllPagingWithProfilesAsync with int.MaxValue
+            var response = await EmployeeService.GetAllPagingWithProfilesAsync(1, int.MaxValue);
+            if (response?.Items != null)
+            {
+                allEmployees = response.Items.ToList();
+                employees = allEmployees;
+            }
+            else
+            {
+                employees = new List<EmployeeDTO>();
+                allEmployees = new List<EmployeeDTO>();
+            }
+        }
+        catch (Exception ex)
+        {
+            HandleDataLoadError(ex);
+        }
+    }
+
+    private async Task LoadEmployeesWithCurrentFiltersAsync()
+    {
+        var filter = CreateFilterFromCurrentState();
+        await LoadEmployeesWithFiltersAsync(filter);
+    }
+
+    private async Task LoadEmployeesWithFiltersAsync(EmployeeFilterDTO? filter = null, string? username = null)
+    {
+        try
+        {
+            filter ??= new EmployeeFilterDTO
+            {
+                PageNumber = currentPage,
+                PageSize = pageSize
+            };
+
+            // Apply username if provided
+            if (!string.IsNullOrEmpty(username))
+            {
+                filter.Username = username;
+            }
+
+            // Apply current state filters
+            ApplyCurrentStateFilters(filter);
+
+            // If no filters are active, load all employees
+            if (!HasActiveFilters(filter))
+            {
+                await LoadEmployeesAsync();
+                return;
+            }
+
+            var response = await EmployeeService.FilterEmployeesAsync(filter);
+            UpdateEmployeeData(response);
+        }
+        catch (Exception ex)
+        {
+            HandleDataLoadError(ex);
+        }
+    }
+
+    private void SubscribeToStateChanges()
+    {
+        DepartmentState.OnStateChanged += async () => await UpdateSelectedDepartment();
+        SkillState.OnStateChanged += async () => await UpdateSelectedSkill();
+    }
+
+    private void UnsubscribeFromStateChanges()
+    {
+        DepartmentState.OnStateChanged -= async () => await UpdateSelectedDepartment();
+        SkillState.OnStateChanged -= async () => await UpdateSelectedSkill();
+    }
+
+    private EmployeeFilterDTO CreateFilterFromCurrentState()
+    {
+        return new EmployeeFilterDTO
+        {
+            PageNumber = currentPage,
+            PageSize = pageSize
+        };
+    }
+
+    private void ApplyCurrentStateFilters(EmployeeFilterDTO filter)
+    {
+        if (DepartmentState.Id != Guid.Empty)
+        {
+            filter.DepartmentId = DepartmentState.Id;
+        }
+
+        if (SkillState.Id != Guid.Empty)
+        {
+            filter.SkillId = SkillState.Id;
+        }
+    }
+
+    private bool HasActiveFilters(EmployeeFilterDTO filter)
+    {
+        return !string.IsNullOrEmpty(filter.Username) ||
+        filter.DepartmentId.HasValue ||
+        filter.SkillId.HasValue;
+    }
+
+    private void UpdateEmployeeData(PagedResult<EmployeeDTO>? response)
+    {
+        if (response?.Items != null)
+        {
+            employees = response.Items;
+            totalItems = response.TotalItems;
+            pageSize = response.PageSize;
+        }
+        else
+        {
+            ClearEmployeeData();
+        }
+    }
+
+    private void ClearEmployeeData()
+    {
+        employees = new List<EmployeeDTO>();
+        totalItems = 0;
+    }
+
+    private void HandleDataLoadError(Exception ex)
+    {
+        // TODO: Add proper error logging
+        ClearEmployeeData();
+        StateHasChanged();
+    }
+
+    private string GetSkillsDisplayText(List<EmployeeSkillDTO>? skills)
+    {
+        if (skills == null || !skills.Any())
+        {
+            return "No skills";
+        }
+
+        if (skills.Count <= MAX_SKILLS_DISPLAY)
+        {
+            return string.Join(", ", skills.Select(s => s.SkillName));
+        }
+
+        var displayedSkills = string.Join(", ", skills.Take(MAX_SKILLS_DISPLAY).Select(s => s.SkillName));
+        return $"{displayedSkills}, ...";
+    }
+
+    private string GetPaginationInfo()
+    {
+        if (totalItems == 0)
+        {
+            return "Showing 0 of 0 entries";
+        }
+
+        var firstItem = (currentPage - 1) * pageSize + 1;
+        var lastItem = Math.Min(currentPage * pageSize, totalItems);
+        return $"Showing {firstItem} to {lastItem} of {totalItems} entries";
+    }
+
+    private async Task ShowEmployeeDetail(EmployeeDTO employee)
+    {
+        var parameters = new DialogParameters
+        {
+            ["EmployeeName"] = employee.UserName,
+            ["JobTitle"] = employee.JobTitle ?? "",
+            ["DepartmentName"] = employee.DepartmentName ?? "",
+            ["UserProfileId"] = employee.UserProfileId
+        };
+
+        var dialog = await DialogService.ShowAsync<EmployeeDetailDialog>("Employee Detail", parameters);
+        await dialog.Result;
+    }
+
+    private async Task ShowManageSkills(EmployeeDTO employee, MouseEventArgs e)
+    {
+        var parameters = new DialogParameters
+        {
+            ["selectedUser"] = employee
+        };
+
+        var dialog = await DialogService.ShowAsync<ManageUserSkillsPopup>("Manage Skills", parameters);
+        await dialog.Result;
+    }
+
+}

@@ -1,0 +1,205 @@
+﻿@using SkillMapping.Client.Components.Popup
+@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Client.Pages
+@using SkillMapping.Client.Pages.MasterData
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.SharedState
+@using MudBlazor
+@using System.Linq.Expressions
+
+@typeparam TItem
+@typeparam TService
+@inherits PageBase
+
+@if (isLoading)
+{
+    <LoadingComponent />
+}
+else
+{
+    <div class="generic-table__view">
+        <MudTable Items="Items" Dense="true" Hover="true" Bordered="false"
+                  @bind-SelectedItem="selectedItem"
+                  Class="mud-custom-data-table p-r-4 p-l-4 mt-6">
+            <ToolBarContent>
+                <MudText Typo="Typo.h6">@Title Information</MudText>
+                <MudSpacer />
+
+                @if (ShowDeletedToggle)
+                {
+                    <div class="d-flex align-center mr-4">
+                        <MudText Class="mr-2">Show Deleted:</MudText>
+                        <MudSwitch T="bool" Value="showDeleted"
+                                   Color="Color.Warning"
+                                   ValueChanged="OnShowDeletedChanged" />
+                    </div>
+                }
+
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" ButtonType="ButtonType.Submit" OnClick="AddItem" Class="ml-3 text-transform-none">
+                    Add New
+                </MudButton>
+            </ToolBarContent>
+
+            <HeaderContent>
+                @foreach (var column in Columns)
+                {
+                    <MudTh>
+                        <MudTableSortLabel T="TItem"  Disabled="@(column.SortExpression is null)">
+                            @column.Header
+                        </MudTableSortLabel>
+                    </MudTh>
+                }
+                <MudTh Style="min-width: 100px; width: 100px;">Status</MudTh>
+                <MudTh Style="min-width: 150px; width: 150px;"></MudTh>
+            </HeaderContent>
+
+            <RowTemplate Context="row">
+                @foreach (var column in Columns)
+                {
+                    <MudTd>@column.ValueSelector(row)</MudTd>
+                }
+                <MudTd Style="min-width: 100px; width: 100px;">
+                        <MudChip T="string"
+                                 Color="@(GetIsDeleted(row) ? Color.Warning : Color.Success)"
+                                 Size="Size.Small">
+                            @(GetIsDeleted(row) ? "Inactive" : "Active")
+                        </MudChip>
+                    </MudTd>
+                <MudTd Style="min-width: 150px; width: 150px;">
+                    @if (GetIsDeleted(row))
+                    {
+                        <MudIconButton OnClick="@(() => RestoreItem(row))" Icon="@Icons.Material.Outlined.Undo" Variant="Variant.Text" Color="Color.Primary">Restore</MudIconButton>
+                    }
+                    else
+                    {
+                        <MudIconButton OnClick="@(() => EditItem(row))" Icon="@Icons.Material.Outlined.Edit" Variant="Variant.Text" Color="Color.Dark">Edit</MudIconButton>
+                        <MudIconButton OnClick="@(() => DeleteItem(row))" Icon="@Icons.Material.Outlined.Delete" Variant="Variant.Text" Color="Color.Error">Delete</MudIconButton>
+
+                        @if (AdditionalActions != null)
+                        {
+                            @AdditionalActions(row)
+                        }
+                    }
+                </MudTd>
+            </RowTemplate>
+
+            <PagerContent>
+                <div class="p-paginator">
+                    <div class="pagination-info">
+                        @{
+                            var firstItem = totalItems > 0 ? ((currentPage - 1) * pageSize + 1) : 0;
+                            var lastItem = totalItems > 0 ? Math.Min(currentPage * pageSize, totalItems) : 0;
+                        }
+                        @if (totalItems == 0)
+                        {
+                            <span>Showing 0 of 0 entries</span>
+                        }
+                        else
+                        {
+                            <span>Showing @firstItem to @lastItem of @totalItems entries</span>
+                        }
+                    </div>
+                    <MudPagination Rectangular="true" Variant="Variant.Outlined" SelectedChanged="PageChanged" BoundaryCount="4" Count="@totalPages" Color="Color.Info" />
+                </div>
+            </PagerContent>
+        </MudTable>
+    </div>
+}
+
+@code {
+    [Parameter] public string Title { get; set; }
+    [Parameter] public TService Service { get; set; }
+    [Parameter] public List<TableColumn<TItem>> Columns { get; set; } = new();
+    [Parameter] public bool ShowDeletedToggle { get; set; } = true;
+    [Parameter] public RenderFragment<TItem>? AdditionalActions { get; set; }
+
+    private IEnumerable<TItem> Items = new List<TItem>();
+    private TItem selectedItem;
+    private bool showDeleted = false;
+    private int currentPage = 1;
+    private int pageSize = 10;
+    private int totalItems;
+    private int totalPages => (int)Math.Ceiling((double)totalItems / pageSize);
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadItems();
+        isLoading = false;
+    }
+
+    private async Task LoadItems()
+    {
+        dynamic service = Service;
+        var response = await service.GetAllPagingAsync(currentPage, pageSize, null, showDeleted);
+
+        Items = response?.Items ?? new List<TItem>();
+        totalItems = response?.TotalItems ?? 0;
+    }
+
+    private async Task PageChanged(int newPage)
+    {
+        currentPage = newPage;
+        await LoadItems();
+    }
+
+    private async Task OnShowDeletedChanged(bool value)
+    {
+        showDeleted = value;
+        currentPage = 1;
+        await LoadItems();
+    }
+
+    private async Task AddItem()
+    {
+        var options = new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false };
+        var parameters = new DialogParameters<JobEdit> { { x => x.action, "Add" } };
+        var dialog = await DialogService.ShowAsync<JobEdit>($"Add {Title}", parameters, options);
+        var result = await dialog.Result;
+        await LoadItems();
+    }
+
+    private async Task EditItem(TItem item)
+    {
+        selectedItem = item;
+        if (selectedItem == null) return;
+
+        var options = new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false };
+        var parameters = new DialogParameters<JobEdit> { { x => x.action, "Edit" }, { x => x.Input, (object)selectedItem } };
+        var dialog = await DialogService.ShowAsync<JobEdit>($"Edit {Title}", parameters, options);
+        var result = await dialog.Result;
+        await LoadItems();
+    }
+
+    private async Task DeleteItem(TItem item)
+    {
+        var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_ConfirmDelete($"Are you sure you want to delete this {Title.ToLower()}?"));
+        if (confirm?.Canceled == true) return;
+
+        dynamic service = Service;
+        await service.DeleteExceptIsDeletedAsync((item as dynamic).Id);
+        await LoadItems();
+    }
+
+    private async Task RestoreItem(TItem item)
+    {
+        var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_ConfirmRestore($"Are you sure you want to restore this {Title.ToLower()}?"));
+        if (confirm?.Canceled == true) return;
+
+        dynamic service = Service;
+        await service.RestoreAsync((item as dynamic).Id);
+        await LoadItems();
+    }
+
+    private bool GetIsDeleted(TItem item)
+    {
+        return (item as dynamic).IsDeleted;
+    }
+
+    public class TableColumn<T>
+    {
+        public string Header { get; set; }
+        public Func<T, object> ValueSelector { get; set; }
+        public Expression<Func<T, object>> SortExpression { get; set; }
+    }
+}

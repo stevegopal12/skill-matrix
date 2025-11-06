@@ -1,0 +1,50 @@
+@page "/login"
+@layout Components.Layout.EmptyLayout
+@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Client.Services.Auth
+@using SkillMapping.Shared.DTOs
+@using SkillMapping.Shared.DTOs.Users
+@using SkillMapping.Shared.Enums
+@using SkillMapping.Shared.Utilities
+
+@inject IAuthService authService
+@inject AuthenticationStateProvider AuthProvider
+@inherits PageBase
+<link rel="stylesheet" href="/styles/login.scss" />
+
+<AuthForm IsRegister="false" OnSubmit="HandleAuthSubmit" />
+
+@code {
+    private async Task HandleAuthSubmit(AuthForm.AuthFormData authData)
+    {
+        try
+        {
+            LoginInput login = new LoginInput();
+            login = Shared.Utilities.Helper.CopyProperties(authData, login);
+            login.AuthType = AuthTypeEnum.Email;
+
+            var response = await authService.LoginAsync(login);
+
+            if (response.StatusCode == 200 && response.Data != null)
+            {
+
+                var token = JsonHelper.DeserializeData<AuthResponse>(response.Data);
+
+                if (token != null && !string.IsNullOrEmpty(token.Token))
+                {
+                    await JSRuntime.InvokeVoidAsync("sessionStorage.setItem", "accessToken", token.Token);
+                    await JSRuntime.InvokeVoidAsync("sessionStorage.setItem", "refreshToken", token.RefreshToken);
+                    var customProvider = (JwtAuthenticationStateProvider)AuthProvider;
+                    await customProvider.MarkUserAsAuthenticated(token.Token);
+                    NavigationManager.NavigateTo("/", true);
+                }
+
+            }
+
+        }
+        catch (Exception ex)
+        {
+            throw;
+        }
+    }
+}

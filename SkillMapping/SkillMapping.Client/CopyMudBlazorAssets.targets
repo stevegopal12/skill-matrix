@@ -1,0 +1,8 @@
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Target Name="CopyMudBlazorAssets" AfterTargets="Build">
+    <ItemGroup>
+      <MudBlazorFiles Include="$(UserProfile)\.nuget\packages\mudblazor\7.15.0\staticwebassets\**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(MudBlazorFiles)" DestinationFolder="$(MSBuildThisFileDirectory)\bin\Debug\net8.0\wwwroot\_content\MudBlazor" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

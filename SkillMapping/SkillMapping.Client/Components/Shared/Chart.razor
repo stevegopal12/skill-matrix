@@ -1,0 +1,41 @@
+﻿@using SkillMapping.Shared.DTOs
+@using SkillMapping.Shared.Enums
+@inject IJSRuntime JSRuntime
+
+
+<canvas id="@Id"></canvas>
+
+@code {
+    [Parameter] public string Id { get; set; }
+    [Parameter] public ChartTypeEnum Type { get; set; }
+    [Parameter] public string[] Labels { get; set; }
+    [Parameter] public List<ChartDataset> Datasets { get; set; }
+    [Parameter] public object options { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+           
+
+            var config = new
+            {
+                Type = char.ToLower(Type.ToString()[0]) + Type.ToString().Substring(1),
+                Options = options,
+                Data = new
+                {
+                    Labels = Labels,
+                    Datasets = Datasets.Select(d => new
+                    {
+                        Label = d.Label,
+                        Data = d.Data,
+                        BorderColor = d.BorderColor,
+                        BackgroundColor = d.BackgroundColor
+                    })
+                }
+            };
+
+            await JSRuntime.InvokeVoidAsync("setup", Id, config);
+        }
+    }
+}

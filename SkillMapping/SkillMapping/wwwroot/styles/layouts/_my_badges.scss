@@ -1,0 +1,65 @@
+// My Badges Component Styles
+.my-badges {
+  &__quest-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    padding: 8px;
+    border-radius: 4px;
+    transition: background-color 0.2s ease;
+    min-width: 350px;
+    
+    &--passed {
+      background-color: #e8f5e8;
+      
+      &:hover {
+        background-color: #d4edda;
+      }
+    }
+    
+    &--pending {
+      background-color: #fff3cd;
+      
+      &:hover {
+        background-color: #ffeaa7;
+      }
+    }
+  }
+}
+
+// Badge card hover effect
+.my-badges-component {
+  .mud-card {
+    transition: background-color 0.2s ease, box-shadow 0.2s ease;
+    
+    &:hover {
+      background-color: #f8f9fa;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    }
+  }
+}
+
+// Quest Dialog Styles
+.quest-dialog {
+  &__container {
+    position: relative;
+  }
+  
+  &__close-button {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    z-index: 1000;
+  }
+  
+  &__content {
+    padding-top: 24px;
+  }
+}
+
+.quest-item {
+  &__info {
+    flex: 1;
+  }
+}

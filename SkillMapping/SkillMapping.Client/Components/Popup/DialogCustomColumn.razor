@@ -1,0 +1,52 @@
+﻿@using SkillMapping.Shared.DTOs
+@using SkillMapping.Shared.Utilities
+
+<MudDialog ContentStyle="width: 20vw;">
+    <TitleContent>
+        Custom columns
+    </TitleContent>
+
+    <DialogContent>
+        @foreach (var item in columnState)
+        {
+            <MudCheckBox @bind-Value="item.IsChecked" Color="Color.Primary">@item.DisplayName</MudCheckBox>
+        }
+
+        <div class="d-flex align-center justify-space-between mt-4">
+            <MudButton OnClick="Cancel">Cancel</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" ButtonType="ButtonType.Submit" OnClick="OnValidSubmit" Class="ml-auto">Save</MudButton>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    
+    [CascadingParameter]
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter]
+    public List<HeaderColumnItem> originColumns { get; set; } = new();
+
+    [Parameter]
+    public Action<List<HeaderColumnItem>>? OnColumnUpdate { get; set; }
+
+    private void Submit() => MudDialog?.Close(DialogResult.Ok(true));
+
+    private void Cancel() => MudDialog?.Cancel();
+
+    public List<HeaderColumnItem> columnState { get; set; } = new();
+
+    protected override void OnInitialized()
+    {
+        columnState = originColumns.Select(x => x.Clone()).ToList();
+
+    }
+
+    void OnValidSubmit()
+    {
+        if (OnColumnUpdate != null) {
+            OnColumnUpdate(columnState);
+        }
+        Submit();
+    }
+}

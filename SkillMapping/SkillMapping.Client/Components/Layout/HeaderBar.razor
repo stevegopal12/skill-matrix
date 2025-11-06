@@ -1,0 +1,157 @@
+﻿@using System.Security.Claims
+@using SkillMapping.Client.Helper
+@using SkillMapping.Shared.DTOs
+@using SkillMapping.Shared.Utilities
+@using System.Text.Json
+
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager NavigationManager
+
+@inject IJSRuntime JS
+
+
+<MudPaper Class="header-bar" Elevation="0">
+    <div class="shadow-sm">
+        <MudPaper Class="py-3 container" Elevation="0">
+            <MudText Typo="Typo.h5" Class="header-bar__title fw-bold">
+                Technical Skill Map System
+            </MudText>
+
+            <MudText Typo="Typo.subtitle1" Class="header-bar__subtitle text-secondary">
+                An interactive dashboard to visualize, track, and manage technical skills across the organization.
+            </MudText>
+        </MudPaper>
+    </div>
+    <NavMenu />
+</MudPaper>
+
+<script type="text/javascript">
+    function toggleNavBarMenu() {
+    $("#MainLayout").toggleClass("mud-drawer-open-responsive-md-left")
+    }
+</script>
+
+@code {
+    private bool _drawerOpen = true;
+
+    private bool _isDarkMode = true;
+    private ClaimHelper _claimHelper;
+
+    private bool _open = false;
+
+    private void ToggleOpen() => _open = !_open;
+    //Breadcrumb var
+    private string _pageName = "Home";
+    private List<BreadcrumbItem> _items =
+    [
+        new("Home", href: null,disabled: true),
+    ];
+    private bool _hasUpdatedBreadcrumbs = false;
+
+    protected override void OnInitialized()
+    {
+        NavigationManager.LocationChanged += OnLocationChanged;
+
+        if (!_hasUpdatedBreadcrumbs)
+        {
+            UpdateBreadcrumb(NavigationManager.Uri);
+            _hasUpdatedBreadcrumbs = true;
+        }
+    }
+    protected override async Task OnInitializedAsync()
+    {
+        // _claimHelper = new ClaimHelper(AuthenticationStateProvider, NavigationManager);
+        await base.OnInitializedAsync();
+        // var NavMenuState = AppState.CurrentValue.GetValueOrDefault("NavMenuState");
+        // if (NavMenuState != null)
+        // {
+        //     _drawerOpen = (bool)NavMenuState;
+        // }
+    }
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        UpdateBreadcrumb(e.Location);
+        _hasUpdatedBreadcrumbs = true;
+    }
+
+    private async Task OnLogoClick(MouseEventArgs e)
+    {
+        await _claimHelper.CheckAndRedirectAsync();
+    }
+    private void UpdateBreadcrumb(string uri)
+    {
+
+        if (_items.Count > 1)
+        {
+            _items.RemoveRange(1, _items.Count - 1);
+        }
+
+        var breadcrumbTitles = GetBreadcrumbTitles(uri);
+        if (breadcrumbTitles != null)
+        {
+            _items.AddRange(breadcrumbTitles
+                .Select(title => new BreadcrumbItem(title, href: null, disabled: true))
+                .ToList());
+            _pageName = breadcrumbTitles[0].ToString();
+        }
+        else
+        {
+            _pageName = "Home";
+        }
+        StateHasChanged();
+    }
+    private List<string> GetBreadcrumbTitles(string uri)
+    {
+        return BreadcrumbData.Mappings
+            .FirstOrDefault(mapping => uri.Contains(mapping.Key, StringComparison.OrdinalIgnoreCase))
+            .Value;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+
+        }
+    }
+    
+    /// <summary>
+    /// Generates a profile icon based on the company name rules:
+    /// - If the company name contains two words → Use the first letter of each.
+    /// - If the company name has only one word → Use the first two letters.
+    /// - If the company name has only one letter → Convert it to uppercase.
+    /// </summary>
+    private string GenerateProfileIcon(string companyName)
+    {
+        if (string.IsNullOrWhiteSpace(companyName))
+            return string.Empty;
+
+        var words = companyName.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+
+        return words.Length >= 2
+            ? $"{char.ToUpper(words[0][0])}{char.ToUpper(words[1][0])}" // Take the first letter of the first two words
+            : companyName.Length >= 2
+                ? companyName.Substring(0, 2).ToUpper() // Take the first two letters and capitalize them
+                : companyName.ToUpper(); // If only one character, convert to uppercase
+    }
+
+    private void DrawerToggle()
+    {
+        _drawerOpen = !_drawerOpen;
+        JS.InvokeVoidAsync("toggleNavBarMenu");
+        StateHasChanged();
+    }
+    private async Task DarkModeToggle()
+    {
+        _isDarkMode = !_isDarkMode;
+        await JS.InvokeAsync<string>("LocalStorageFunction.setItem", "isDarkMode", _isDarkMode);
+        // await JS.InvokeVoidAsync("window.location.reload");
+        StateHasChanged();
+    }
+
+    public string DarkLightModeButtonIcon => _isDarkMode switch
+    {
+        true => Icons.Material.Rounded.AutoMode,
+        false => Icons.Material.Outlined.DarkMode,
+    };
+}

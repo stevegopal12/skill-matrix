@@ -1,0 +1,123 @@
+@page "/manage-skills"
+@using SkillMapping.Client.Components.Shared
+
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Shared.DTOs.MasterData
+@using SkillMapping.Shared.DTOs.Paging
+@using MudBlazor
+@inject CategoryStateService CategoryState
+@inject ISkillService skillService
+@inject IDialogService DialogService
+
+
+@implements IDisposable
+
+
+    <h2 class="text-center font-bold mb-3">Skill Taxonomy Management</h2>
+
+    <div class="col-3">
+        <DropdownCategory defultValue="true"></DropdownCategory>
+    </div>
+    <MudDataGrid Items="skills" 
+                 Filterable="true" 
+                 FilterMode="@_filterMode" 
+                 FilterCaseSensitivity="@_caseSensitivity"
+                 Dense="true" 
+                 Hover="true" 
+                 Bordered="false" 
+                 Class="mud-custom-data-table p-t-2">
+
+        <Columns>
+            <PropertyColumn Property="x => x.SkillName" Title="Skill Name" />
+            <PropertyColumn Property="x => x.CategoryName" Title="Category" />
+            <PropertyColumn Property="x => x.SkillDescription" Title="Description" />
+        </Columns>
+
+        <PagerContent>
+            <MudDataGridPager T="SkillDTO" />
+        </PagerContent>
+    </MudDataGrid>
+    
+
+
+@code {
+    bool isLoading = true;
+
+    private IEnumerable<SkillDTO> skills;
+    private IEnumerable<SkillDTO> allSkills;
+
+    // MudDataGrid filter properties
+    private DataGridFilterMode _filterMode = DataGridFilterMode.Simple;
+    private DataGridFilterCaseSensitivity _caseSensitivity = DataGridFilterCaseSensitivity.Default;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSkills();
+        CategoryState.OnStateChanged += async () => await UpdateSelectedCategory();
+    }
+
+    private async Task LoadSkills(string search = null)
+    {
+        try
+        {
+            // Load ALL skills (both deleted and non-deleted) using GetAllPagingAsync
+            var response = await skillService.GetAllPagingAsync(1, int.MaxValue, search: search, isDeleted: false);
+
+            if (response?.Items != null)
+            {
+                allSkills = response.Items;
+                
+                // Set CategoryName for all items
+                foreach (var item in allSkills)
+                {
+                    item.CategoryName = item.Category?.DisplayValue ?? "N/A";
+                }
+                
+                skills = allSkills;
+            }
+            else
+            {
+                skills = new List<SkillDTO>();
+                allSkills = new List<SkillDTO>();
+            }
+        }
+        catch
+        {
+            skills = new List<SkillDTO>();
+            allSkills = new List<SkillDTO>();
+        }
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task UpdateSelectedCategory()
+    {
+        if (CategoryState.Id != Guid.Empty)
+        {
+            // call paging filter
+            await LoadSkills(CategoryState.Id.ToString());
+        }
+        else
+        {
+            await LoadSkills();
+        }
+        StateHasChanged();
+    }
+    public void Dispose()
+    {
+        ClearDropDownState();
+        GC.SuppressFinalize(this);
+    }
+    public void ClearDropDownState()
+    {
+        CategoryState.Id = Guid.Empty;
+        CategoryState.OnStateChanged -= async () => await UpdateSelectedCategory();
+    }
+}

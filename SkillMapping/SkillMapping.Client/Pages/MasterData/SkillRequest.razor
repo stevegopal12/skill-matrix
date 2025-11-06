@@ -1,0 +1,255 @@
+@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Client.Components.Popup
+@using SkillMapping.Client.Services.UserSkill
+@using SkillMapping.Shared.DTOs.UserSkill
+@using SkillMapping.Shared.Enums
+@using SkillMapping.Shared.DTOs.Paging
+@using Newtonsoft.Json
+
+@page "/skill-requests"
+@inject IUserSkillService UserSkillService
+@inject ISnackbar Snackbar
+@inherits PageBase
+
+
+    <div class="skillRequest__view">
+        <MudDataGrid Items="SkillRequests" 
+                     Filterable="true" 
+                     FilterMode="@_filterMode" 
+                     FilterCaseSensitivity="@_caseSensitivity"
+                     Dense="true" 
+                     Hover="true" 
+                     Bordered="false" 
+                     @bind-SelectedItem="selectedSkillRequest" 
+                     Class="mud-custom-data-table">
+            <ToolBarContent>
+                <MudText Typo="Typo.h6">Skill Request Management</MudText>
+                <MudSpacer />
+                <div class="d-flex align-center mr-4">
+                    <MudText Class="mr-2">Status Filter:</MudText>
+                    <MudSelect T="string" Value="selectedStatusString" 
+                               Variant="Variant.Outlined" 
+                               Placeholder="All Status"
+                               ValueChanged="OnStatusChanged">
+                        <MudSelectItem Value="@("")">All Status</MudSelectItem>
+                        <MudSelectItem Value="@("Pending")">Pending</MudSelectItem>
+                        <MudSelectItem Value="@("Approved")">Approved</MudSelectItem>
+                        <MudSelectItem Value="@("Rejected")">Rejected</MudSelectItem>
+                    </MudSelect>
+                </div>
+            </ToolBarContent>
+
+            <Columns>
+                <PropertyColumn Property="x => x.UserName" Title="User" />
+                <PropertyColumn Property="x => x.SkillName" Title="Skill" />
+                <PropertyColumn Property="x => x.SkillLevelName" Title="Skill Level" />
+                <TemplateColumn Title="Certification">
+                    <CellTemplate>
+                        @if (!string.IsNullOrEmpty(context.Item.Certification))
+                        {
+                            <span>@context.Item.Certification</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">-</span>
+                        }
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Title="Status" Filterable="false">
+                    <CellTemplate>
+                        <MudChip T="string" 
+                                 Color="@GetStatusColor(context.Item.Status)" 
+                                 Size="Size.Small">
+                            @context.Item.StatusName
+                        </MudChip>
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Title="Approved Date" Filterable="false">
+                    <CellTemplate>
+                        @if (context.Item.ApprovedDate.HasValue)
+                        {
+                            @context.Item.ApprovedDate.Value.ToString("dd/MM/yyyy")
+                        }
+                        else
+                        {
+                            <span>-</span>
+                        }
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Title="Actions" Filterable="false" Sortable="false">
+                    <CellTemplate>
+                        @if (context.Item.Status == RequestStatus.Pending)
+                        {
+                            <MudIconButton OnClick="@(() => ApproveRequestAction(context.Item))" 
+                                           Icon="@Icons.Material.Outlined.CheckCircle" 
+                                           Variant="Variant.Text" 
+                                           Color="Color.Success"
+                                           Title="Approve">
+                            </MudIconButton>
+                            <MudIconButton OnClick="@(() => RejectRequestAction(context.Item))" 
+                                           Icon="@Icons.Material.Outlined.Cancel" 
+                                           Variant="Variant.Text" 
+                                           Color="Color.Error"
+                                           Title="Reject">
+                            </MudIconButton>
+                        }
+                    </CellTemplate>
+                </TemplateColumn>
+            </Columns>
+
+            <PagerContent>
+                <MudDataGridPager T="UserSkillDTO" />
+            </PagerContent>
+        </MudDataGrid>
+    </div>
+
+
+@code {
+    // List data
+    private IEnumerable<UserSkillDTO> SkillRequests;
+    private IEnumerable<UserSkillDTO> allSkillRequests;
+
+    // State
+    bool isLoading = true;
+    RequestStatus? selectedStatus = null;
+    string selectedStatusString = "";
+    
+    // Model
+    private UserSkillDTO selectedSkillRequest = null;
+
+    // MudDataGrid filter properties
+    private DataGridFilterMode _filterMode = DataGridFilterMode.Simple;
+    private DataGridFilterCaseSensitivity _caseSensitivity = DataGridFilterCaseSensitivity.Default;
+
+    private void OnStatusChanged(string newStatusString)
+    {
+        selectedStatusString = newStatusString;
+        
+        // Convert string to enum
+        selectedStatus = string.IsNullOrEmpty(newStatusString) 
+            ? null 
+            : Enum.Parse<RequestStatus>(newStatusString);
+            
+        // Filter existing data without calling API
+        FilterSkillRequests();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSkillRequests();
+    }
+    
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+    
+    private async Task LoadSkillRequests()
+    {
+        try
+        {
+            // Load ALL skill requests using GetByStatusPagedAsync
+            var pagedResult = await UserSkillService.GetByStatusPagedAsync(null, 1, int.MaxValue);
+            if (pagedResult != null)
+            {
+                allSkillRequests = pagedResult.Items ?? new List<UserSkillDTO>();
+                
+                // Filter based on selected status at client side
+                SkillRequests = allSkillRequests.Where(x => selectedStatus == null || x.Status == selectedStatus).ToList();
+            }
+            else
+            {
+                SkillRequests = new List<UserSkillDTO>();
+                allSkillRequests = new List<UserSkillDTO>();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading skill requests: {ex.Message}", Severity.Error);
+            SkillRequests = new List<UserSkillDTO>();
+            allSkillRequests = new List<UserSkillDTO>();
+        }
+    }
+
+    private void FilterSkillRequests()
+    {
+        if (allSkillRequests != null)
+        {
+            SkillRequests = allSkillRequests.Where(x => selectedStatus == null || x.Status == selectedStatus).ToList();
+            StateHasChanged();
+        }
+    }
+
+         private async Task ApproveRequestAction(UserSkillDTO skillRequest)
+     {
+         var parameters = new DialogParameters<StatusPopup>
+         {
+             { x => x.PopupType, "Warning" },
+             { x => x.Subject, "Approve Skill Request" },
+             { x => x.Content, $"Are you sure you want to approve this skill request for '{skillRequest.UserName}'?" },
+             { x => x.ButtonConfirmText, "Approve" },
+             { x => x.ButtonCancelText, "Cancel" }
+         };
+         var options = new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false };
+         var dialog = await DialogService.ShowAsync<StatusPopup>("", parameters, options);
+         var result = await dialog.Result;
+         
+         if (result.Canceled) return;
+        
+        try
+        {
+            var approveRequest = new ApproveRejectUserSkillDTO
+            {
+                UserSkillId = skillRequest.Id,
+                Status = RequestStatus.Approved
+            };
+            
+            var response = await UserSkillService.ApproveRejectAsync(approveRequest);
+            
+            if (response?.StatusCode == 200)
+            {
+                Snackbar.Add("Skill request approved successfully!", Severity.Success);
+                await LoadSkillRequests();
+            }
+            else
+            {
+                Snackbar.Add($"Error approving request: {response?.Message}", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task RejectRequestAction(UserSkillDTO skillRequest)
+    {
+        var parameters = new DialogParameters<RejectReasonDialog>
+        {
+            { x => x.SkillRequest, skillRequest }
+        };
+        var options = new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false };
+        var dialog = await DialogService.ShowAsync<RejectReasonDialog>("Reject Skill Request", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            await LoadSkillRequests();
+        }
+    }
+
+    private Color GetStatusColor(RequestStatus status)
+    {
+        return status switch
+        {
+            RequestStatus.Pending => Color.Warning,
+            RequestStatus.Approved => Color.Success,
+            RequestStatus.Rejected => Color.Error,
+            _ => Color.Default
+        };
+    }
+}

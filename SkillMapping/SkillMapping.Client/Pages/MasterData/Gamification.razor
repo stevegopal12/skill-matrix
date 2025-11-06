@@ -1,0 +1,305 @@
+﻿@using SkillMapping.Client.Components.Popup
+@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Shared.DTOs.FileManagers
+@using SkillMapping.Shared.DTOs.MasterData
+@using MudBlazor
+
+@page "/gamification"
+@inherits PageBase
+@inject IBadgeService _badgeService
+@inject IQuestService _questService
+@inject IRankService _rankService
+
+    <MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="pa-6">
+
+        <!-- Title -->
+        <MudText Typo="Typo.h5" GutterBottom="true" Align="Align.Center">
+            Gamification Module
+        </MudText>
+
+        <!-- Profile Summary -->
+        <MudGrid Class="mb-6">
+            @if (rank != null)
+            {
+                <MudItem xs="12" md="4">
+                    <MudPaper Class="pa-4" Outlined="true" Elevation="1">
+                        <MudText Typo="Typo.h6" Align="Align.Center"> @(rank?.TotalPoint ?? 0)</MudText>
+                        <MudText Typo="Typo.body2" Align="Align.Center">Total Points</MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudPaper Class="pa-4" Outlined="true" Elevation="1">
+                        <MudText Typo="Typo.h6" Align="Align.Center"> @(rank?.TotalBadgePassed ?? 0)</MudText>
+                        <MudText Typo="Typo.body2" Align="Align.Center">Badges Earned</MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="12" md="4">
+                    <MudPaper Class="pa-4" Outlined="true" Elevation="1">
+                        <MudText Typo="Typo.h6" Align="Align.Center">#@(rank?.CurrentRank ?? -1)</MudText>
+                        <MudText Typo="Typo.body2" Align="Align.Center">Current Rank</MudText>
+                    </MudPaper>
+                </MudItem>
+            }
+        </MudGrid>
+
+        <MudGrid Spacing="3">
+            <!-- My Badges -->
+            <MudItem xs="12" md="6">
+                <MudPaper Class="pa-4" Outlined="true">
+                    <MyBadgesComponent />
+                </MudPaper>
+            </MudItem>
+
+            <!-- Badges -->
+            <MudItem xs="12" md="6">
+                <MudPaper Class="pa-4" Outlined="true">
+                    <MudText Typo="Typo.h5" Align="Align.Center" Class="mb-4">Badges & Achievements</MudText>
+                    <MudText Typo="Typo.h6" Align="Align.Center" Class="mb-4">A gallery of all available badges. Unlock them by meeting specific criteria!</MudText>
+                    <MudGrid Class="badge-grid">
+                        @if (badges != null)
+                        {
+                            @foreach (var badge in badges)
+                            {
+                                <MudItem xs="12" sm="6" md="3">
+                                    <MudTooltip Placement="Placement.Top" Arrow="true">
+                                        <ChildContent>
+                                            <div class="badge-card">
+                                                @if (!string.IsNullOrEmpty(badge.ImgPath))
+                                                {
+                                                    <img src="@GetPublicUrl(badge.ImgPath)" alt="@badge.Name" width="40" height="40" style="object-fit:scale-down;border-radius:4px;" />
+                                                }
+                                                <MudText Typo="Typo.caption" Class="badge-card__title">@badge.Name</MudText>
+                                                <MudText Typo="Typo.body2" Class="badge-card__description">
+                                                    @badge.Description
+                                                </MudText>
+                                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="badge-card__btn">
+                                                    Enroll
+                                                </MudButton>
+                                            </div>
+                                        </ChildContent>
+                                        <TooltipContent>
+                                            @if (questsByBadge.TryGetValue(badge.Id, out var quests) && quests.Any())
+                                            {
+                                                <div class="flex flex-col gap-2 p-2">
+                                                    @foreach (var quest in quests)
+                                                    {
+                                                        <div class="flex items-center gap-2">
+                                                            <MudIcon Icon="@Icons.Material.Filled.TaskAlt" Color="Color.Primary" />
+                                                            <div class="flex flex-col">
+                                                                <MudText Typo="Typo.subtitle2" Class="font-bold">
+                                                                    @quest.Skill.SkillName
+                                                                </MudText>
+                                                                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                                                    Level: @quest.SkillLevel.DisplayValue
+                                                                </MudText>
+                                                            </div>
+                                                        </div>
+                                                        <MudDivider Class="my-1" />
+                                                    }
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <div class="p-2">
+                                                    <MudText Typo="Typo.body2" Color="Color.Secondary">
+                                                        No quests available.
+                                                    </MudText>
+                                                </div>
+                                            }
+                                        </TooltipContent>
+
+                                    </MudTooltip>
+                                </MudItem>
+                            }
+                        }
+                    </MudGrid>
+
+                    <div class="p-paginator m-t-4">
+                        <div class="pagination-info">
+                            @{
+                                var firstItem = totalItems > 0 ? ((currentPage - 1) * pageSize + 1) : 0;
+                                var lastItem = totalItems > 0 ? Math.Min(currentPage * pageSize, totalItems) : 0;
+                            }
+                            @if (totalItems == 0)
+                            {
+                                <span>Showing 0 of 0 entries</span>
+                            }
+                            else
+                            {
+                                <span>Showing @firstItem to @lastItem of @totalItems entries</span>
+                            }
+                        </div>
+                        <MudPagination Rectangular="true" Variant="Variant.Outlined"
+                                       Selected="@currentPage"
+                                       SelectedChanged="OnPageChanged"
+                                       BoundaryCount="4"
+                                       Count="@totalPages"
+                                       Color="Color.Info" />
+                    </div>
+
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+
+        <!-- Leaderboard -->
+        <MudPaper Class="pa-4 mt-6" Outlined="true">
+            <MudText Typo="Typo.h6" Class="mb-4">Leaderboard</MudText>
+
+            <MudDataGrid T="RankDTO"
+                         @ref="dataGrid"
+                         ServerData="ServerReload"
+                         Filterable="false"
+                         Class="mud-custom-data-table">
+
+                <Columns>
+                    <PropertyColumn Property="x => x.CurrentRank" Title="Rank" Sortable="true" />
+                    <PropertyColumn Property="x => x.UserProfile.UserName" Title="Name" Sortable="true" />
+                    <PropertyColumn Property="x => x.TotalPoint" Title="Points" Sortable="true" />
+                    <PropertyColumn Property="x => x.TotalBadgePassed" Title="Badges" Sortable="true" />
+                </Columns>
+
+                <PagerContent>
+                    <MudDataGridPager T="RankDTO" />
+                </PagerContent>
+            </MudDataGrid>
+        </MudPaper>
+
+    @code {
+        MudDataGrid<RankDTO> dataGrid;
+
+        private async Task<GridData<RankDTO>> ServerReload(GridState<RankDTO> state)
+        {
+            try
+            {
+      
+                var response = await _rankService.GetAllPagingAsync(state.Page + 1, state.PageSize);
+
+                if (response?.Items == null)
+                {
+                    return new GridData<RankDTO> { Items = new List<RankDTO>(), TotalItems = 0 };
+                }
+
+                var data = response.Items.ToList();
+
+                var sortDefinition = state.SortDefinitions.FirstOrDefault();
+                if (sortDefinition != null)
+                {
+                    switch (sortDefinition.SortBy)
+                    {
+                        case nameof(RankDTO.CurrentRank):
+                            data = data.OrderByDirection(
+                            sortDefinition.Descending ? SortDirection.Descending : SortDirection.Ascending,
+                            o => o.CurrentRank
+                            ).ToList();
+                            break;
+                        case nameof(RankDTO.UserProfile.UserName):
+                            data = data.OrderByDirection(
+                            sortDefinition.Descending ? SortDirection.Descending : SortDirection.Ascending,
+                            o => o.UserProfile.UserName
+                            ).ToList();
+                            break;
+                        case nameof(RankDTO.TotalPoint):
+                            data = data.OrderByDirection(
+                            sortDefinition.Descending ? SortDirection.Descending : SortDirection.Ascending,
+                            o => o.TotalPoint
+                            ).ToList();
+                            break;
+                        case nameof(RankDTO.TotalBadgePassed):
+                            data = data.OrderByDirection(
+                            sortDefinition.Descending ? SortDirection.Descending : SortDirection.Ascending,
+                            o => o.TotalBadgePassed
+                            ).ToList();
+                            break;
+                    }
+                }
+
+                return new GridData<RankDTO>
+                {
+                    TotalItems = response.TotalItems,
+                    Items = data
+                };
+            }
+            catch
+            {
+                return new GridData<RankDTO> { Items = new List<RankDTO>(), TotalItems = 0 };
+            }
+        }
+    }
+
+
+    </MudContainer>
+}
+
+@code {
+
+    // ================= STATE =================
+    bool isLoading = true;
+ 
+    // List data
+    private IEnumerable<BadgeDTO> badges;
+    private Dictionary<Guid, List<QuestDTO>> questsByBadge = new();
+    private RankDTO rank;
+    // Paging
+    private int currentPage = 1;
+    private int pageSize = 10;
+    private int totalItems;
+    private int totalPages => (int)Math.Ceiling((double)totalItems / pageSize);
+    private async Task OnPageChanged(int newPage)
+    {
+        currentPage = newPage;
+        await LoadBadges();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadBadges();
+        await loadRank();
+        StateHasChanged();
+    }
+
+
+    // ---------------- METHODS ----------------
+    private async Task loadRank()
+    {
+        rank = await _rankService.GetUserRankAsync(Guid.Parse("0198e55c-7dc9-7109-8d1c-23279c7936b5"));
+
+    }
+    private async Task LoadBadges()
+    {
+        try
+        {
+            var response = await _badgeService.GetAllPagingAsync(currentPage, pageSize, null, false);
+            if (response?.Items != null)
+            {
+                badges = response.Items;
+                totalItems = response.TotalItems;
+
+                // Load quest with badgeId
+                questsByBadge.Clear();
+                foreach (var badge in badges)
+                {
+                    var questResponse = await _questService.GetQuestByBadgeIdAsync(badge.Id);
+                    if (questResponse != null)
+                    {
+                        var quests = questResponse as IEnumerable<QuestDTO>;
+                        if (quests != null)
+                            questsByBadge[badge.Id] = quests.ToList();
+                    }
+                    else
+                    {
+                        questsByBadge[badge.Id] = new List<QuestDTO>();
+                    }
+                }
+            }
+        }
+        catch
+        {
+            badges = new List<BadgeDTO>();
+            totalItems = 0;
+        }
+    }
+
+
+}

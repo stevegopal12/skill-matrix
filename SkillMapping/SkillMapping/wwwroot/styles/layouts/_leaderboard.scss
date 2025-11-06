@@ -1,0 +1,46 @@
+// Leaderboard custom colors
+:root {
+  --rank-gold: #FFD700;      // Vàng
+  --rank-silver: #C0C0C0;    // Bạc  
+  --rank-bronze: #CD7F32;    // Đồng
+  --rank-other: #B0E0E6;     // Light blue
+}
+
+// Badge count styling
+.badge-count {
+  font-weight: 600;
+  font-size: 14px;
+  color: #394049;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background-color: transparent;
+}
+
+// Rank chip styles
+.rank-chip {
+  font-weight: 600;
+  border-radius: 12px;
+  padding: 4px 8px;
+  min-width: 40px;
+  text-align: center;
+
+  &.rank-1 {
+    background-color: var(--rank-gold) !important;
+    color: #8B4513 !important;
+  }
+  
+  &.rank-2 {
+    background-color: var(--rank-silver) !important;
+    color: #2F4F4F !important;
+  }
+  
+  &.rank-3 {
+    background-color: var(--rank-bronze) !important;
+    color: #FFFFFF !important;
+  }
+
+  &.rank-other {
+    background-color: var(--rank-other) !important;
+    color: #2F4F4F !important;
+  }
+}

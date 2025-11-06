@@ -1,0 +1,105 @@
+﻿@using SkillMapping.Client.Pages
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.Services.UserSetting
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Shared.DTOs.MasterData
+
+@inject IJobService _jobService
+@inject IUserSettingService _userSettingService
+@inject JobStateService JobState
+@inherits PageBase
+
+<div class="dropdown-wrapper">
+    <select id="js-select2-job" @bind="@JobState.Id" data-value="@JobState.Id">
+        @if (defultValue == true)
+        {
+            <option value="@Guid.Empty" selected="@(JobState.Id == Guid.Empty ? "selected" : null)">-- Select Job --</option>
+        }
+        else
+        {
+            <option></option>@* Empty option for placeholder *@
+        }
+        @if (jobDTOs != null)
+        {
+            @foreach (var job in jobDTOs)
+            {
+               @*  <option value="@job.Id" selected="@(JobState.Id.Equals(job.Id) ? "selected" : null)">
+                    @job.Name
+                </option> *@
+                <option value="@job.Id" selected="@(JobState.Id.Equals(job.Id) ? "selected" : null)">
+                    @job.Name (@(job.IsProject==true ? "Project" : "Role"))
+                </option>
+            }
+        }
+    </select>
+</div>
+
+<link rel="stylesheet" href="/vendors/select2/select2.css" />
+<script src="/vendors/select2/select2.min.js"></script>
+<script src="/js/select2-input.js"></script>
+
+@code {
+    private IEnumerable<JobDTO>? jobDTOs;
+    private bool isLoading = true;
+    [Parameter]
+    public bool? onlyJob { get; set; } = false;
+    [Parameter]
+    public bool? defultValue { get; set; } = false;
+    protected override async Task OnInitializedAsync()
+    {
+        if (onlyJob == false)
+        {
+            jobDTOs = await _jobService.GetAllExceptIsDeletedAsync();
+        }
+        else
+        {
+            var data = await _jobService.GetAllPagingAsync(1, int.MaxValue, null, false);
+            jobDTOs = data.Items;
+        }
+        JobState.OnStateChanged += async () => await SyncSelect2WithState();
+
+        StateHasChanged();
+    }
+    private async Task SyncSelect2WithState()
+    {
+        if (JobState.Id == Guid.Empty)
+        {
+            await JSRuntime.InvokeVoidAsync("eval",
+                "$('#js-select2-job').val('00000000-0000-0000-0000-000000000000').trigger('change');");
+        }
+
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // var dotNetReference = DotNetObjectReference.Create(this);
+            // await JSRuntime.InvokeVoidAsync("initDotNetObject", dotNetReference);
+            var dotNetReference = DotNetObjectReference.Create(this);
+            await JSRuntime.InvokeVoidAsync("initDotNetObjectWithKey", "job", dotNetReference);
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+    [JSInvokable("UpdateSelectedJob")]
+    public async void UpdateSelectedJob(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            // "All Jobs" selected
+            JobState.Id = Guid.Empty;
+            StateHasChanged();
+        }
+        else if (Guid.TryParse(value, out Guid jobId))
+        {
+            JobState.Id = jobId;
+            StateHasChanged();
+        }
+        else
+        {
+            JobState.Id = Guid.Empty;
+        }
+    }
+
+    
+}

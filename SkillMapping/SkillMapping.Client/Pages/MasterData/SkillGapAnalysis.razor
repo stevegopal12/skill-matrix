@@ -1,0 +1,502 @@
+﻿@page "/gap-analysis"
+@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Client.Services.Employee
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Shared.DTOs
+@using SkillMapping.Shared.DTOs.Employees
+@using SkillMapping.Shared.DTOs.MasterData
+@using SkillMapping.Shared.Enums
+@inject JobStateService JobState
+@inject ProjectStateService ProjectState
+@inject IJobService JobService
+@inject ISkillRequiredService SkillRequiredService
+@inject IMasterDataService _aGMasterDataService
+@inject IEmployeeService _employeeService
+
+
+    <h2 class="text-center font-bold mb-3">Skill Gap Analysis</h2>
+
+
+    <div class="card p-4" style="margin: auto;">
+        <div class="row mb-3">
+            <div class="col-3">
+                <label class="form-label">Select Role for Analysis:</label>
+                <DropdownJob onlyJob="true" defultValue="true"></DropdownJob>
+            </div>
+            <div class="col-3">
+                <label class="form-label">Select Project for Analysis:</label>
+                <DropdownProject defultValue="true" ></DropdownProject>
+            </div>
+           
+        </div>
+
+
+        @if (isSelected)
+        {
+            <div class="two-col">
+                <!-- Radar Chart -->
+                <div class="two-col__left radar-chart">
+                    <h2 class="radar-chart__title">
+                        Required Skills vs. Organizational Capability
+                    </h2>
+                    <p class="radar-chart__description">
+                        The radar chart compares the target skill levels for the selected role (red)
+                        with the highest level achieved by any employee in the organization for each
+                        respective skill (blue). A larger blue area indicates stronger organizational
+                        capability for that skill.
+                    </p>
+                    <div class="radar-chart__chart">
+                        <Chart Id="radar1"
+                               Type="@ChartTypeEnum.Radar"
+                               Labels="@ChartLabels"
+                               Datasets="@RadarDatasets"
+                               options="GetChartOptions()"
+                               @key="forceKey">
+                        </Chart>
+                    </div>
+                </div>
+
+                <!-- Project Readiness Score -->
+                @if (readinessScoreDTO != null)
+                {
+                    <div class="two-col__right readiness-score">
+                        <h2 class="readiness-score__title">
+                            Project Readiness Score
+                        </h2>
+                        <p class="readiness-score__description">
+                            An aggregate metric indicating how well-equipped the organization is to
+                            undertake this role or project based on current skills.
+                        </p>
+                        <div class="readiness-score__value">@readinessScoreDTO.passedPercent%</div>
+                        <div class="readiness-score__summary">
+                            @readinessScoreDTO.PassedEmployees / @readinessScoreDTO.TotalEmployees employees passed
+                        </div>
+                        @if (readinessScoreDTO.passedPercent >= 80)
+                        {
+                            <p class="readiness-score__status readiness-score__status--excellent">
+                                Excellent readiness! We are well-equipped for this role/project.
+                            </p>
+                        }
+                        else if (readinessScoreDTO.passedPercent >= 50)
+                        {
+                            <p class="readiness-score__status readiness-score__status--warning">
+                                Moderate readiness. Our team meets some requirements, but additional training or hiring may be needed.
+                            </p>
+                        }
+                        else
+                        {
+                            <p class="readiness-score__status readiness-score__status--poor">
+                                Low readiness. Significant skill gaps exist, and immediate action is required to fulfill this role/project.
+                            </p>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+    @if (isSelected)
+    {
+        <div>
+            <div class="card p-4 mt-3" style="margin: auto;">
+                <div>
+                    <h2 class="text-start font-bold mb-3">Dynamic Skill Matrix: Role-Fit Analysis</h2>
+                    <p class="text-start mb-5" style="margin: auto;">
+                        This matrix visually represents how individual employees' skills align with the requirements of the selected role/project. Green indicates the skill level is met or exceeded, yellow indicates a partial match, and red highlights a significant gap.
+                    </p>
+                    <!-- Table -->
+                    <div class="table--role-fit-nalysis">
+                        <MudDataGrid T="EmployeeDTO"
+                                     Items="@allEmployeeDTOs"
+                                     Hover="true">
+
+
+                            <Columns>
+                                <PropertyColumn Property="x => x.UserName" Title="Name" />
+                                @foreach (var req in skillRequiredDTOs.Where(x => !x.IsHighestAchieved))
+                                {
+                                    <TemplateColumn Title="@req.Skill.SkillName">
+                                        <CellTemplate Context="emp">
+                                            @{
+                                                var userSkill = emp.Item.Skills.FirstOrDefault(s => s.SkillId == req.Skill.SkillId);
+                                                string bgColor;
+                                                string displayValue;
+
+                                                if (userSkill == null)
+                                                {
+                                                    bgColor = "#f8d7da";
+                                                    displayValue = "Missing";
+                                                }
+                                                else
+                                                {
+                                                    var userOrder = skillLevelDTOs.First(x => x.Id == userSkill.SkillLevelId).DisplayOrder;
+                                                    var reqOrder = req.RequiredLevel.DisplayOrder;
+
+                                                    if (userOrder >= reqOrder)
+                                                    {
+                                                        bgColor = "#d4edda";
+                                                        displayValue = userSkill.SkillLevelName;
+                                                    }
+                                                    else if (userOrder > 0)
+                                                    {
+                                                        bgColor = "#fff3cd";
+                                                        displayValue = userSkill.SkillLevelName;
+                                                    }
+                                                    else
+                                                    {
+                                                        bgColor = "#f8d7da";
+                                                        displayValue = userSkill.SkillLevelName;
+                                                    }
+                                                }
+                                            }
+                                            <div style="background-color:@bgColor; text-align:center; color: black; position:absolute; width :100%; height:100%;top:0;left:0;display: flex;justify-content: center;align-items: center;">
+                                                @displayValue
+                                            </div>
+                                        </CellTemplate>
+
+                                    </TemplateColumn>
+                                }
+                            </Columns>
+                            <PagerContent>
+                                <MudDataGridPager T="EmployeeDTO" PageSizeOptions="new int[] { 5, 10, 20 }" />
+                            </PagerContent>
+                        </MudDataGrid>
+                    </div>
+                </div>
+            </div>
+            <div class="card p-4 mt-3" style="margin: auto;">
+                <div>
+                    <h2 class="text-start font-bold mb-3">Qualified Individuals</h2>
+                    <p class="text-start mb-5" style="margin: auto;">
+                        Employees who currently meet all required skills at or above the target level for the selected role/project:
+                    </p>
+                    <!-- Table -->
+                    <MudDataGrid T="EmployeeDTO"
+                                 Items="@employeeDTOs"
+                                 Filterable="true"
+                                 SortMode="SortMode.Multiple"
+                                 MultiSelection="true"
+                                 Hover="true"
+                                 Bordered="true"
+                                 Dense="true"
+                                 ResizeMode="ResizeMode.Column"
+                                 QuickFilter="@_quickFilter">
+
+                        <ToolBarContent>
+                            <MudText Typo="Typo.h6">Employees</MudText>
+                            <MudSpacer />
+                            <MudTextField @bind-Value="_searchString"
+                                          Placeholder="Search"
+                                          Adornment="Adornment.Start"
+                                          Immediate="true"
+                                          AdornmentIcon="@Icons.Material.Filled.Search"
+                                          IconSize="Size.Medium"
+                                          Class="mt-0" />
+                        </ToolBarContent>
+
+                        <Columns>
+                            <PropertyColumn Property="x => x.UserName" Title="Name" />
+                            <PropertyColumn Property="x => x.DepartmentName" Title="Department" />
+                            <PropertyColumn Property="x => x.Email" Title="Name" />
+                        </Columns>
+
+                        <PagerContent>
+                            <MudDataGridPager T="EmployeeDTO" PageSizeOptions="new int[] { 5, 10, 20 }" />
+                        </PagerContent>
+                    </MudDataGrid>
+                </div>
+            </div>
+            <div class="card p-4 mt-3" style="margin: auto;">
+                <div>
+                    <h2 class="text-start font-bold mb-3">Potential Gaps / Training Needs</h2>
+                    <p class="text-start mb-5" style="margin: auto;">
+                        Employees who are close to meeting the requirements but have specific skill gaps (missing one or two skills at the required level). This section highlights areas for targeted training or development.
+                    </p>
+                    <!-- Table -->
+                    <MudDataGrid T="EmployeeDTO"
+                                 Items="@notMatchEmployeeDTO"
+                                 Filterable="true"
+                                 SortMode="SortMode.Multiple"
+                                 MultiSelection="true"
+                                 Hover="true"
+                                 Bordered="true"
+                                 Dense="true"
+                                 QuickFilter="@_quickFilterNotMatch">
+
+                        <ToolBarContent>
+                            <MudText Typo="Typo.h6">Employees</MudText>
+                            <MudSpacer />
+                            <MudTextField @bind-Value="_searchStringNotMatch"
+                                          Placeholder="Search"
+                                          Adornment="Adornment.Start"
+                                          Immediate="true"
+                                          AdornmentIcon="@Icons.Material.Filled.Search"
+                                          IconSize="Size.Medium"
+                                          Class="mt-0" />
+                        </ToolBarContent>
+
+                        <Columns>
+
+                            <PropertyColumn Property="x => x.UserName" Title="Name" />
+                            <PropertyColumn Property="x => x.DepartmentName" Title="Department" />
+                            <PropertyColumn Property="x => x.MissingSkills" Title="Missing Skills">
+                                <CellTemplate>
+                                    @foreach (var skill in context.Item.MissingSkills)
+                                    {
+                                        <MudListItem>@skill</MudListItem>
+
+                                    }
+                                </CellTemplate>
+                            </PropertyColumn>
+
+                        </Columns>
+
+                        <PagerContent>
+                            <MudDataGridPager T="EmployeeDTO" />
+                        </PagerContent>
+                    </MudDataGrid>
+                </div>
+            </div>
+        </div>
+    }
+@code {
+
+
+
+    bool isLoading = true;
+    bool isSelected = false;
+
+    Guid selectedGuid = Guid.Empty;
+    #region Prepare Dataset
+    private int forceKey = 0;
+    private List<ChartDataset> RadarDatasets;
+    private IEnumerable<MasterDataDTO>? skillLevelDTOs;
+    List<string> DatalevelForRequired = new();
+    List<string> DatalevelForHighest = new();
+    private string[] ChartLabels = Array.Empty<string>();
+    private object GetChartOptions()
+    {
+        var levelLabels = skillLevelDTOs?.Select(x => x.DisplayValue).ToList() ?? new List<string>();
+        levelLabels.Insert(0, "");
+
+        var jsArray = $"[{string.Join(",", levelLabels.Select(l => $"'{l}'"))}]";
+        return new
+        {
+            Responsive = true,
+            Scales = new
+            {
+                r = new
+                {
+                    AngleLines = new { Display = true },
+                    SuggestedMin = 0,
+                    SuggestedMax = levelLabels.Count - 1,
+                    Ticks = new
+                    {
+                        StepSize = 1,
+                        Callback = $"function(value) {{ const levels = {jsArray}; return levels[value]; }}"
+                    }
+                }
+            }
+        };
+    }
+
+    #endregion
+
+    #region PageState
+    ProjectReadinessScoreDTO readinessScoreDTO;
+    #endregion
+    #region grid side
+    List<EmployeeDTO> employeeDTOs;
+    List<EmployeeDTO> notMatchEmployeeDTO;
+    List<EmployeeDTO> allEmployeeDTOs;
+    List<SkillRequiredDTO> skillRequiredDTOs;
+    private string _searchString = string.Empty;
+    private string _searchStringNotMatch = string.Empty;
+    private Func<EmployeeDTO, bool> _quickFilter => x =>
+    {
+        if (string.IsNullOrWhiteSpace(_searchString))
+            return true;
+
+        if (x.UserName?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) == true)
+            return true;
+
+        return false;
+    };
+    private Func<EmployeeDTO, bool> _quickFilterNotMatch => x =>
+   {
+       if (string.IsNullOrWhiteSpace(_searchStringNotMatch))
+           return true;
+
+       if (x.UserName?.Contains(_searchStringNotMatch, StringComparison.OrdinalIgnoreCase) == true)
+           return true;
+
+       return false;
+   };
+    #endregion
+    protected override async Task OnInitializedAsync()
+    {
+        JobState.OnStateChanged += async () => await UpdateSelectedJob();
+        ProjectState.OnStateChanged += async () => await UpdateSelectedProject();
+        var allMasterData = await _aGMasterDataService.GetAllExceptIsDeletedAsync();
+        if (allMasterData != null)
+        {
+            skillLevelDTOs = allMasterData
+                .Where(x => x.Type == (int)MasterDataType.SkillLevel)
+                .OrderBy(x => x.DisplayOrder)
+                .ToList();
+        }
+
+
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+    private bool _isInternalChange = false;
+
+    private async Task UpdateSelectedProject()
+    {
+        if (_isInternalChange) return;
+
+        if (ProjectState.Id != Guid.Empty && selectedGuid != ProjectState.Id)
+        {
+            _isInternalChange = true; 
+            JobState.Id = Guid.Empty;
+            _isInternalChange = false;
+
+            selectedGuid = ProjectState.Id;
+            await ChangeStateHandler();
+            isSelected = true;
+   
+        }
+        else if (ProjectState.Id == Guid.Empty && JobState.Id == Guid.Empty)
+        {
+            isSelected = false; 
+          
+        }
+        StateHasChanged();
+    }
+
+    private async Task UpdateSelectedJob()
+    {
+        if (_isInternalChange) return;
+
+        if (JobState.Id != Guid.Empty && selectedGuid != JobState.Id)
+        {
+            _isInternalChange = true;
+            ProjectState.Id = Guid.Empty;
+            _isInternalChange = false;
+
+            selectedGuid = JobState.Id;
+            await ChangeStateHandler();
+            isSelected = true;
+        }
+        else if (ProjectState.Id == Guid.Empty && JobState.Id == Guid.Empty)
+        {
+            isSelected = false;
+
+        }
+        StateHasChanged();
+    }
+
+  
+    private async Task ChangeStateHandler()
+    {
+        // prepare Dataset
+        skillRequiredDTOs = (await SkillRequiredService.GetSkillRequiredByJobAsync(selectedGuid))
+                          .ToList();
+
+        var labels = skillRequiredDTOs.Select(s => s.Skill.SkillName).Distinct().ToArray();
+
+        var requiredLevels = new List<int>();
+        var highestLevels = new List<int>();
+
+        foreach (var skill in labels)
+        {
+            // required (isHighestAchieved = false)
+            var req = skillRequiredDTOs.FirstOrDefault(x => x.Skill.SkillName == skill && !x.IsHighestAchieved);
+            requiredLevels.Add(req?.RequiredLevel?.DisplayOrder ?? 0);
+
+            // highest (isHighestAchieved = true)
+            var high = skillRequiredDTOs.FirstOrDefault(x => x.Skill.SkillName == skill && x.IsHighestAchieved);
+            highestLevels.Add(high?.RequiredLevel?.DisplayOrder ?? 0);
+        }
+
+        // build datasets dynamic
+        RadarDatasets = new List<ChartDataset>
+            {
+                new ChartDataset
+                {
+                    Label = "Required Level for Role",
+                    Data = requiredLevels.Select(x => x.ToString()).ToArray(),
+                    BorderColor = "rgba(255,99,132,1)",
+                    BackgroundColor = "rgba(255,99,132,0.2)"
+                },
+                new ChartDataset
+                {
+                    Label = "Highest Achieved Level in Org",
+                    Data = highestLevels.Select(x => x.ToString()).ToArray(),
+                    BorderColor = "rgba(54,162,235,1)",
+                    BackgroundColor = "rgba(54,162,235,0.2)"
+                }
+            };
+
+        // asign labels for Chart
+        ChartLabels = labels;
+        forceKey++;
+
+
+        #region Load Data for job and project
+
+        await GetDataGrid(skillRequiredDTOs);
+        readinessScoreDTO = await SkillRequiredService.GetPercentPassedByJobAsync(selectedGuid);
+
+        #endregion
+
+    }
+    private async Task GetDataGrid(List<SkillRequiredDTO> skillRequiredDTOs)
+    {
+        employeeDTOs = await _employeeService.GetUserMatchRequirementByJob(selectedGuid);
+        allEmployeeDTOs = await _employeeService.GetAllEmployeeeSkillByJobAsync(selectedGuid);
+
+        notMatchEmployeeDTO = await _employeeService.GetUserMatchRequirementByJob(selectedGuid, true);
+        foreach (var emp in notMatchEmployeeDTO)
+        {
+            emp.MissingSkills.Clear();
+
+            foreach (var req in skillRequiredDTOs.Where(x => !x.IsHighestAchieved))
+            {
+                var userSkill = emp.Skills.FirstOrDefault(s => s.SkillId == req.Skill.SkillId);
+
+                if (userSkill == null)
+                {
+
+                    emp.MissingSkills.Add($"{req.Skill.SkillName} (Required: {req.RequiredLevel.DisplayValue}, Current: None)");
+                }
+                else if (userSkill.SkillLevelName != null && req.RequiredLevel.DisplayOrder > skillLevelDTOs.First(x => x.Id == userSkill.SkillLevelId).DisplayOrder)
+                {
+
+                    emp.MissingSkills.Add($"{req.Skill.SkillName} (Required: {req.RequiredLevel.DisplayValue}, Current: {userSkill.SkillLevelName})");
+                }
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        ClearDropDownState();
+        GC.SuppressFinalize(this);
+    }
+    public void ClearDropDownState()
+    {
+        JobState.Id = Guid.Empty;
+        ProjectState.Id = Guid.Empty;
+        JobState.OnStateChanged -= async () => await UpdateSelectedJob();
+        ProjectState.OnStateChanged -= async () => await UpdateSelectedProject();
+    }
+}

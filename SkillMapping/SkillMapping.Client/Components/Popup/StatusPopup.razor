@@ -1,0 +1,145 @@
+﻿@using SkillMapping.Client.Properties
+@using Microsoft.Extensions.Localization
+
+@inject IStringLocalizer<ApplicationCulture> Localizer
+
+
+<MudDialog>
+    <DialogContent>
+        <div class="popup-dialog">
+            <div class="popup-dialog__content">
+                <div class="popup-dialog__icon">
+                    @GetIconForType(PopupType)
+                </div>
+
+                <h6 class="popup-dialog__main-noti">@Subject</h6>
+                <p class="popup-dialog__content-text">
+                    @if (HaveHTMLContent)
+                    {
+                    <p style="margin:0;">@((MarkupString)Content)</p>
+                    }
+                    else
+                    {
+                    <p style="margin:0;">@Localizer[Content]</p>
+                    }
+                    @if (RedStar == true)
+                    {
+                        <span> (<span style="color:red;">*</span>)</span>
+                    }
+                </p>
+
+
+
+                <div class="popup-dialog__button-container">
+                    @if (!string.IsNullOrWhiteSpace(ButtonCancelText))
+                    {
+                        <MudButton @onclick="Cancel" class="@($"popup-dialog__button popup-dialog__button--{ButtonCancelStyle}")">
+                            <span class="popup-dialog__button-text">@ButtonCancelText</span>
+                        </MudButton>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(ButtonConfirmText))
+                    {
+                        <MudButton @onclick="OnYesClick" class="@($"popup-dialog__button popup-dialog__button--{ButtonConfirmStyle}")">
+                            <span class="popup-dialog__button-text">@ButtonConfirmText</span>
+                        </MudButton>
+                    }
+
+
+
+                    @* can update logic for new button in here *@
+
+                </div>
+
+
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    // How to use this component ?
+    // Example 2: Have a 2 buttons
+    // if (result != null && result.Canceled)
+    // {
+
+    //     Console.WriteLine("Dialog was closed");
+    // }
+    // else
+    // {
+
+    //     Console.WriteLine("Dialog was YES");
+    // }
+
+
+    // Example 1: have a link in button
+    // if (result != null && result.Canceled)
+    // {
+    //     NavigationManager.NavigateTo("/Account/Login", true);
+    // }
+
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; }
+
+    [Parameter] public string PopupType { get; set; }
+
+
+    /// <summary>
+    /// Use for Button with result if (result != null && result.Canceled)
+    /// </summary>
+    [Parameter] public string? ButtonConfirmText { get; set; }
+    [Parameter] public string? ButtonConfirmStyle { get; set; } 
+
+    /// <summary>
+    /// Use for only close Dialog
+    /// </summary>
+    [Parameter] public string? ButtonCancelText { get; set;}
+    [Parameter] public string? ButtonCancelStyle { get; set; }
+
+    [Parameter] public string Subject { get; set; }
+    [Parameter] public string Content { get; set; }
+
+    /// <summary>
+    /// Secial case for Red star in mandatory fields
+    /// </summary>
+    [Parameter] public bool RedStar { get; set; } = false;
+    [Parameter] public bool HaveHTMLContent { get; set; } = false;
+
+
+    private RenderFragment GetIconForType(string type)
+    {
+        return type.ToLower() switch
+        {
+            "warning" => builder =>
+            {
+                builder.OpenElement(0, "img");
+                builder.AddAttribute(1, "src", "/images/svg/Warning.svg");
+                builder.AddAttribute(2, "alt", "Warning Icon");
+                builder.CloseElement();
+            }
+            ,
+            "success" => builder =>
+            {
+                builder.OpenElement(0, "img");
+                builder.AddAttribute(1, "src", "/images/svg/Success.svg");
+                builder.AddAttribute(2, "alt", "Success Icon");
+                builder.CloseElement();
+            }
+            ,
+            "error" => builder =>
+            {
+                builder.OpenElement(0, "img");
+                builder.AddAttribute(1, "src", "/images/svg/Error.svg");
+                builder.AddAttribute(2, "alt", "Error Icon");
+                builder.CloseElement();
+            }
+        };
+    }
+
+    private void Cancel() => MudDialog.Cancel();   
+    private void OnYesClick() => MudDialog.Close(DialogResult.Ok(true));
+
+}
+
+
+

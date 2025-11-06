@@ -1,0 +1,208 @@
+﻿@page "/"
+@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Client.Services.UserSkill
+@using SkillMapping.Shared.DTOs
+@using SkillMapping.Shared.DTOs.UserSkill
+@using SkillMapping.Shared.Enums
+@inherits PageBase
+
+@inject IUserSkillService userSkillService
+
+
+    <h2 class="text-center font-bold mb-3">Organizational Skill Overview</h2>
+    
+
+    <div class="row">
+        <!-- Bar Chart - Top 10 Most Common Skills -->
+        <div class="col-6 h-100">
+            @if (BarChartData != null)
+            {
+                <div class="card p-4">
+                    <h3 class="text-center font-bold mb-3">Top 10 Most Common Skills</h3>
+                    <Chart Id="barChart1" 
+                           Type="@ChartTypeEnum.Bar" 
+                           Labels="@BarChartData.Labels.ToArray()"
+                           Datasets="@BarDatasets" 
+                           options="GetBarOptions()">
+                    </Chart>
+                </div>
+            }
+        </div>
+
+        <!-- Doughnut Chart - Skill Validation Status -->
+        <div class="col-6">
+            @if (DataQuery != null && DoughnutDatasets != null)
+            {
+                <div class="card p-4">
+                    <h3 class="text-center font-bold mb-3">Skill Validation Status</h3>
+                    <Chart Id="doughnut1" 
+                           Type="@ChartTypeEnum.Doughnut" 
+                           Labels="@DoughnutLabels" 
+                           Datasets="@DoughnutDatasets"
+                           options="GetDoughnutOptions()">
+                    </Chart>
+                </div>
+            }
+        </div>
+    </div>
+
+@code {
+    #region Prepare Dataset
+    // Demo dataset cho Doughnut Chart
+    private List<string> DataQuery = new List<string>();
+    private List<ChartDataset> DoughnutDatasets;
+
+    private string[] DoughnutLabels = { "Approved", "Pending", "Rejected" };
+
+    // Bar Chart dataset
+    private MostCommonSkillsChartDTO BarChartData;
+    private List<ChartDataset> BarDatasets;
+
+    private object GetDoughnutOptions()
+    {
+        return new
+        {
+            Responsive = true,
+            AspectRatio = 1.5,
+            Plugins = new
+            {
+                Legend = new
+                {
+                    Position = "top"
+                },
+                Title = new
+                {
+                    Display = true,
+                    Text = "Skill Validation Status"
+                },
+                Tooltip = new
+                {
+                    Callbacks = new
+                    {
+                        Label = @"function(context) {
+                            let label = context.label || '';
+                            let value = context.raw;
+                            let dataset = context.chart.data.datasets[0].data;
+                            let total = dataset.reduce((a, b) => a + parseFloat(b), 0);
+                            let percentage = ((value / total) * 100).toFixed(2);
+                            return label + ': ' + value + ' (' + percentage + '%)';
+                        }"
+                    }
+                }
+            }
+        };
+    }
+
+    private object GetBarOptions()
+    {
+        return new
+        {
+            Responsive = true,
+            AspectRatio = 1.5,
+            IndexAxis = "y",
+            Plugins = new
+            {
+                title = new
+                {
+                    display = true,
+                    text = "Top 10 Most Common Skills"
+                },
+                legend = new
+                {
+                    display = false
+                }
+            },
+            scales = new
+            {
+                x = new
+                {
+                    grid = new
+                    {
+                        display = false
+                    }
+                },
+                y = new
+                {
+                    grid = new
+                    {
+                        display = false
+                    }
+                }
+            }
+        };
+    }
+    #endregion
+
+    // State
+    bool isLoading = true;
+    IEnumerable<UserSkillDTO> userSkillDTOs;
+
+    // Life cycle
+    protected override async Task OnInitializedAsync()
+    {
+        await GetAllUserSkill();
+        await GetMostCommonSkills();
+        PrepareDataset();
+        PrepareBarChartDataset();
+    }
+
+
+
+    protected async Task GetAllUserSkill()
+    {
+        DataQuery = await userSkillService.GetCountByStatusAsync();
+    }
+
+    protected async Task GetMostCommonSkills()
+    {
+        try
+        {
+            BarChartData = await userSkillService.GetMostCommonSkillsAsync(10);
+        }
+        catch (Exception ex)
+        {
+            // Fallback data in case of error
+            BarChartData = new MostCommonSkillsChartDTO
+            {
+                Labels = new List<string>(),
+                Data = new List<int>()
+            };
+        }
+    }
+
+    private void PrepareDataset()
+    {
+        DoughnutDatasets = new List<ChartDataset>
+        {
+            new ChartDataset
+            {
+                Label = "Skill Validation Status",
+                Data = DataQuery.ToArray(),
+                BackgroundColor = new[]
+                {
+                    "rgba(144, 238, 144, 0.7)", // Green - Approved
+                    "rgba(255, 206, 86, 0.7)",  // Yellow - Pending
+                    "rgba(255, 99, 132, 0.7)"   // Red - Rejected
+                },
+                BorderColor = "rgba(75, 192, 192, 1)",
+            }
+        };
+    }
+
+    private void PrepareBarChartDataset()
+    {
+        if (BarChartData != null)
+        {
+            BarDatasets = new List<ChartDataset>
+            {
+                new ChartDataset
+                {
+                    Label = "Number of Users",
+                    Data = BarChartData.Data.Select(x => x.ToString()).ToArray(),
+                    BackgroundColor = Enumerable.Repeat("rgba(54, 162, 235, 0.8)", BarChartData.Data.Count).ToArray(), // Màu xanh da trời
+                    BorderColor = "rgba(54, 162, 235, 1)"
+                }
+            };
+        }
+    }
+}

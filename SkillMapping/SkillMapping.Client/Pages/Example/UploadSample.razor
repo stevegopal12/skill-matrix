@@ -1,0 +1,51 @@
+﻿@page "/uploadSample"
+@using SkillMapping.Client.Components.Popup
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Shared.Utilities
+
+@inject UploadFileState _uploadFileState
+
+@inherits PageBase
+
+
+<MudPaper Class="h-50rem">
+    <MudCard Elevation="0">
+        <MudCardContent>
+            <MudText>Sample Upload file!</MudText>
+
+            <MudFileUpload T="IBrowserFile" FilesChanged="HandleFileChange">
+                <ActivatorContent>
+                    <MudButton Variant="Variant.Filled"
+                    Color="Color.Primary"
+                    StartIcon="@Icons.Material.Filled.CloudUpload">
+                        Upload Files
+                    </MudButton>
+                </ActivatorContent>
+            </MudFileUpload>
+
+            <MudProgressLinear Color="Color.Tertiary" Size="Size.Large" Value="@_uploadFileState.CurrentValue" Class="my-7" />
+
+            @if (@_uploadFileState.CurrentValue > 0)
+            {
+                <p>Uploading: @_uploadFileState.CurrentValue% </p>
+            }
+        </MudCardContent>
+    </MudCard>
+</MudPaper>
+
+@code {
+    long chunkSize = 1 * Constants.FILE_CHUNK_SIZE; // 1MB chunks
+
+    protected override void OnInitialized()
+    {
+        _uploadFileState.OnStateChanged += StateHasChanged;
+    }
+
+    private async Task HandleFileChange(IBrowserFile file)
+    {
+        if (file != null)
+        {
+            
+        }
+    }
+}

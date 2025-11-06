@@ -1,0 +1,381 @@
+﻿@using SkillMapping.Client.Components
+@using SkillMapping.Client.Components.Popup
+
+@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Client.Services.Generic
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Client.SharedState
+@using SkillMapping.Shared.DTOs
+
+@using SkillMapping.Shared.DTOs.FileManagers
+@using SkillMapping.Shared.DTOs.MasterData
+@using SkillMapping.Shared.Utilities
+@using Microsoft.AspNetCore.Components.Forms
+@using MudBlazor
+@inherits PageBase
+@inject IBadgeService BadgeService
+@inject IFileService _fileService
+@inject UploadFileStateService UploadFileState
+<MudDialog ContentStyle="box-sizing: border-box; min-width: 600px;" class="mud-dialog-width-lg category-dialog">
+    <DialogContent>
+        <div class="vessel-title-dialog">
+            <div class="dialog-title">
+                @(action?.Contains("Edit") == true ? "Edit Badge Details" : "Add New Badge")
+            </div>
+
+            <MudIconButton Icon="@Icons.Material.Outlined.Close" OnClick="@HandleCancel"
+                           Class="mud-button-close">
+            </MudIconButton>
+        </div>
+
+        <EditForm EditContext="@editContext" OnValidSubmit="HandleSubmit" OnInvalidSubmit="OnInValidSubmit">
+            <DataAnnotationsValidator />
+
+            <div class="form-container gap-4 d-flex flex-column">
+                <!-- Badge Name -->
+                <div class="form-group">
+                    <label class="form-label col-3">Badge Name</label>
+                    <MudTextField @bind-Value="Input.Name"
+                                  Error="Input.NameError"
+                                  TextChanged="@(() => OnTextChanged("Name", Input.Name))"
+                                  Variant="Variant.Outlined"
+                                  Immediate="true"
+                                  MaxLength="200"
+                                  Placeholder="Enter badge name" Class="w-100"/>
+                </div>
+                @if (Input.NameError)
+                {
+                    <ValidationMessage For="() => Input.Name" class="text-danger pt-1" />
+                }
+
+                <!-- Description -->
+                <div class="form-group">
+                    <label class="form-label col-3">Description</label>
+                    <MudTextField @bind-Value="Input.Description"
+                                  Error="Input.DescriptionError"
+                                  TextChanged="@(() => OnTextChanged("Description", Input.Description))"
+                                  Variant="Variant.Outlined"
+                                  Immediate="true"
+                                  Placeholder="Enter description" Class="w-100"/>
+                </div>
+                @if (Input.DescriptionError)
+                {
+                    <ValidationMessage For="() => Input.Description" class="text-danger pt-1" />
+                }
+
+                <!-- Sub Description -->
+                <div class="form-group">
+                    <label class="form-label col-3">Sub Description</label>
+                    <MudTextField @bind-Value="Input.SubDescription"
+                                  Error="Input.SubDescriptionError"
+                                  TextChanged="@(() => OnTextChanged("SubDescription", Input.SubDescription))"
+                                  Variant="Variant.Outlined"
+                                  Immediate="true"
+                                  MaxLength="500"
+                                  Lines="3"
+                                  Placeholder="Enter sub description (optional)" Class="w-100"/>
+                </div>
+                @if (Input.SubDescriptionError)
+                {
+                    <ValidationMessage For="() => Input.SubDescription" class="text-danger pt-1" />
+                }
+
+                <!-- Image Path -->
+                <div class="form-group">
+                    <label class="form-label col-3">Image Path</label>
+                    <UploadFile></UploadFile>    
+                    @if (_uploadedFile != null)
+                    {
+                        <div class="mt-2">
+                            <img src="@GetPublicUrl(_uploadedFile.FilePath)" alt="Preview" class="img-thumbnail" style="max-width: 120px; max-height: 120px;" />
+                        </div>
+                    }
+                </div>
+                @if (Input.ImgPathError)
+                {
+                    <ValidationMessage For="() => Input.ImgPath" class="text-danger pt-1" />
+                }
+
+                <!-- Point -->
+                <div class="form-group">
+                    <label class="form-label col-3">Points</label>
+            
+                    <MudNumericField T="int?" @bind-Value="Input.Point"
+                                     Error="Input.PointError"
+                                     Variant="Variant.Outlined"
+                                     Min="1"
+                                     Max="1000"
+                                     Immediate="true"
+                                     Placeholder="Enter Point (1-9999)"
+                                     TextChanged="@(() => OnPointChanged())" Class="w-100" />
+                </div>
+                @if (Input.PointError)
+                {
+                    <ValidationMessage For="() => Input.Point" class="text-danger pt-1" />
+                }
+            </div>
+
+            <div class="d-flex justify-right gap-2 mt-4">
+                <MudButton Variant="Variant.Outlined" OnClick="HandleCancel">Cancel</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" ButtonType="ButtonType.Submit" Disabled="@(!isSaveEnabled)">Save</MudButton>
+            </div>
+        </EditForm>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] 
+    private IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] 
+    public BadgeDTO Input { get; set; } = new();
+    [Parameter] 
+    public string? action { get; set; }
+
+    private bool hasUnsavedChanges = false;
+    private bool isSaveEnabled = false;
+    private bool success = false;
+    private bool _isNewFileUploaded = false;
+
+    private BadgeDTO initialSnapshot;
+    private FileDTO? _uploadedFile;
+
+    protected override void OnInitialized()
+    {
+        editContext = new EditContext(Input);
+        messageStore = new(editContext);
+        initialSnapshot = new BadgeDTO();
+        initialSnapshot = Helper.CopyProperties(Input, initialSnapshot);
+        UploadFileState.OnStateChanged += HandleFileUploaded;
+
+    }
+    protected override async Task OnInitializedAsync()
+    {
+        if (!string.IsNullOrEmpty(Input.ImgPath))
+        {
+            var response = await _fileService.GetFileByPath(Input.ImgPath);
+            if (response!= null)
+            {
+                _uploadedFile = response;
+            }
+        }
+        StateHasChanged();
+    }
+    private void OnInValidSubmit(EditContext editContext)
+    {
+        success = false;
+        OnInValidSubmit(editContext, typeof(BadgeDTO), Input);
+    }
+    private void HandleFileUploaded()
+    {
+
+            _uploadedFile = UploadFileState.File;
+            
+            if (UploadFileState.File != null)
+            {
+                Input.ImgPath = UploadFileState.File.FilePath;
+                _isNewFileUploaded = true;
+            }
+            else
+            {
+                Input.ImgPath = null;
+            }
+            HandleFieldChange(
+                     action,
+                     Input,
+                     initialSnapshot,
+                     editContext,
+                     nameof(Input.ImgPath)
+            );
+            hasUnsavedChanges = editContext.IsModified();
+            ClearFieldError(Input, nameof(Input.ImgPath));
+            var errorProp = Input.GetType().GetProperty("ImgPathError");
+            var check = editContext.Validate();
+            isSaveEnabled = check;
+            if (errorProp != null && errorProp.PropertyType == typeof(bool))
+            {
+              
+                var status = CheckNameFieldStatus(Input, nameof(Input.ImgPath), Input.ImgPath ?? "");
+                errorProp.SetValue(Input, status);
+            }
+
+            StateHasChanged();
+        
+    }
+    private void OnTextChanged(string fieldName, string? value)
+    {
+        HandleTextChanged(
+            Input,
+            fieldName,
+            value,
+            initialSnapshot,
+            editContext,
+            action ?? string.Empty,
+            enabled => isSaveEnabled = enabled,
+            hasChanges => hasUnsavedChanges = hasChanges
+        );
+        StateHasChanged();
+    }
+    private void OnPointChanged()
+    {
+        ClearFieldError(Input, "Point");
+        var errorProp = Input.GetType().GetProperty("PointError");
+        var check = editContext.Validate();
+        isSaveEnabled = check;
+        if (errorProp != null && errorProp.PropertyType == typeof(bool))
+        {
+            var status = CheckNameFieldStatus(Input, "Point", Input.Point.ToString());
+            errorProp.SetValue(Input, status);
+        }
+        HandleFieldChange(
+                    action,
+                    Input,
+                    initialSnapshot,
+                    editContext,
+                    nameof(Input.Point)
+        );
+        hasUnsavedChanges = editContext.IsModified();
+        StateHasChanged();
+    }
+    private async Task HandleSubmit()
+    {
+        if (editContext == null)
+            return;
+
+        var isValid = editContext.Validate();
+        if (!isValid)
+        {
+            success = false;
+            isSaveEnabled = false;
+            return;
+        }
+
+        ClearCustomError();
+        success = true;
+        isSaveEnabled = true;
+
+        if (action?.Contains("Add", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await AddBadge(editContext);
+        }
+        else if (action?.Contains("Edit", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await UpdateBadge(editContext);
+        }
+    }
+
+    private async Task AddBadge(EditContext editContext)
+    {
+        BaseResponse response = await BadgeService.AddAsync(Input);
+
+        if (response.StatusCode == 400)
+        {
+            if (!string.IsNullOrEmpty(response.Message.ToString()))
+            {
+
+                var errorMessages = response.Message.ToString();
+
+
+                if (errorMessages.Equals("Badge" + Constants.DUPLICATE_DATA))
+                {
+                    SetCustomError(() => Input.Name, $"A Badge named \"{Input.Name}\" already exists. Please use a different name.");
+                    Input.NameError = true;
+                }
+                if (errorMessages.Equals("Badge" + Constants.DUPLICATE_DATA + "_InSoftDeleted"))
+                {
+                    SetCustomError(() => Input.Name, $"A Badge named \"{Input.Name}\" already exists with Element is deleted Please Restore it. Instated of Update or Create");
+                    Input.NameError = true;
+
+                }
+                success = false;
+                isSaveEnabled = false;
+                StateHasChanged();
+                return;
+            }
+        }
+
+        if (response.StatusCode.Equals(500))
+        {
+            success = false;
+            var message = response.Message?.ToString() ?? "An unknown error occurred";
+            await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure(message));
+            return;
+        }
+
+        if (response.StatusCode.Equals(200))
+        {
+            success = true;
+            await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateSuccessful("New Badge has been created.", "Success!"));
+            MudDialog?.Close(DialogResult.Ok(true));
+        }
+    }
+
+    private async Task UpdateBadge(EditContext editContext)
+    {
+        BaseResponse response = await BadgeService.UpdateAsync(Input, Input.Id);
+
+        if (response.StatusCode == 400)
+        {
+            if (!string.IsNullOrEmpty(response.Message.ToString()))
+            {
+
+                var errorMessages = response.Message.ToString();
+            
+                if (errorMessages.Equals("Badge" + Constants.DUPLICATE_DATA))
+                {
+                    SetCustomError(() => Input.Name, $"A Badge named \"{Input.Name}\" already exists. Please use a different name.");
+                    Input.NameError = true;
+                }
+                if (errorMessages.Equals("Badge" + Constants.DUPLICATE_DATA + "_InSoftDeleted"))
+                {
+                    SetCustomError(() => Input.Name, $"A Badge named \"{Input.Name}\" already exists with Element is deleted Please Restore it. Instated of Update or Create");
+                    Input.NameError = true;
+
+                }
+                success = false;
+                isSaveEnabled = false;
+                StateHasChanged();
+                return;
+            }
+        }
+
+        if (response.StatusCode.Equals(500))
+        {
+            success = false;
+            await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateFailure("System error occurred."));
+        }
+
+        if (response.StatusCode.Equals(200))
+        {
+            success = true;
+            await OpenDialogConfirmAsync(OpenDialogConstants.DynamicUpdateSuccessful("Badge has been updated."));
+            MudDialog?.Close(DialogResult.Ok(true));
+        }
+    }
+
+    private async Task HandleCancel()
+    {
+        if (hasUnsavedChanges)
+        {
+            var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_Error_UnsaveChange);
+            if (confirm?.Canceled == true) return;
+        }
+        if (_isNewFileUploaded && _uploadedFile != null)
+        {
+            await _fileService.DeleteAsync(_uploadedFile.FileUID);
+        }
+     
+        MudDialog?.Cancel();
+    }
+    public void Dispose()
+    {
+        UploadFileState.OnStateChanged -= HandleFileUploaded;
+    }
+
+    private string ExtractFieldNameFromDuplicateError(string errorMessage)
+    {
+        if (string.IsNullOrEmpty(errorMessage)) return "Unknown Field";
+        var parts = errorMessage.Split(' ');
+        return parts.Length > 0 ? parts[0] : "Unknown Field";
+    }
+}

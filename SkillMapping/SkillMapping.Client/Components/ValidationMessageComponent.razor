@@ -1,0 +1,30 @@
+﻿@using SkillMapping.Client.Properties
+@using Microsoft.Extensions.Localization
+@inject IStringLocalizer<ApplicationCulture> Localizer
+
+@if (success || errors?.Count > 0)
+{
+    <MudPaper Class="mb-4 mud-height-full">
+        @if (success)
+        {
+            <MudText Color="Color.Success">Success</MudText>
+        }
+        else
+        {
+            <MudText Color="@Color.Error">
+                @foreach (var error in errors)
+                {
+                    <MudText Color="@Color.Error">@Localizer[error]</MudText>
+                }
+            </MudText>
+        }
+    </MudPaper>
+}
+
+@code {
+    [Parameter]
+    public bool success { get; set; }
+
+    [Parameter]
+    public List<string> errors { get; set; } = default;
+}

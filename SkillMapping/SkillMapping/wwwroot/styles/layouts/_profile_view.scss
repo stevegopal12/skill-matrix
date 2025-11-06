@@ -1,0 +1,344 @@
+﻿.profile-settings {
+    background: #FFFFFF;
+    border-radius: 8px;
+
+    &__header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 16.5px 30px 0;
+        margin-bottom: 16px;
+
+        &--title {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        &--action {
+            display: flex;
+        }
+    }
+
+
+    &__edit-button {
+        max-width: 150px;
+    }
+
+    &__body {
+        background-color: #FFFFFF;
+        border-radius: 8px;
+    }
+
+    &__tabs {
+        box-shadow: none;
+        min-height: 700px;
+    }
+
+    &__section {
+        margin-bottom: 24px;
+
+        &--profile {
+            background-color: #fff;
+            padding: 24px 0 28px 0;
+            margin: 0 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            border-bottom: 1px solid #a4a7ab;
+        }
+
+        &--company {
+            background-color: #ffffff;
+            padding: 30px 0 0 30px;
+            margin-left: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        &--password {
+            background-color: #ffffff;
+            padding: 24px 0 28px 0;
+            margin: 0 30px;
+            border-radius: 8px;
+
+            .password-check {
+                position: absolute;
+                right: -35px;
+                bottom: 8px;
+            }
+        }
+    }
+
+    &__section-title {
+        font-family: Noto Sans;
+        font-size: 16px;
+        font-weight: 600;
+        line-height: 24px;
+        text-align: left;
+        color: #1B1B1F;
+    }
+
+    &__content {
+        &--imo {
+            font-family: Noto Sans;
+            font-size: 14px;
+            font-weight: 400;
+            line-height: 25px;
+            text-align: left;
+            color: $grey;
+            padding-right: 10px;
+            border-right: 1px solid #A4A7AB;
+            padding-left: 16px;
+            position: absolute;
+            left: 0;
+
+            &-view {
+                font-size: 14px;
+                font-weight: 400;
+                line-height: 39px;
+                text-align: left;
+                color: #394049;
+                padding-right: 10px;
+                border-right: 1px solid #A4A7AB;
+                padding-left: 16px;
+            }
+        }
+
+
+        &--imo-vs {
+            font-size: 14px;
+            font-weight: 400;
+            text-align: left;
+            color: #394049;
+            padding-right: 10px;
+            border-right: 1px solid #a4a7ab;
+            padding-left: 16px;
+            margin-right: 10px;
+            position: absolute;
+            height: 100%;
+            top: 20%;
+            left: 0;
+            height: 60%;
+            display: flex;
+            align-items: center;
+        }
+
+        .mud-input.mud-input-underline::before {
+            content: none;
+        }
+
+        &--imo-input {
+            font-family: Noto Sans;
+            font-size: 14px;
+            font-weight: 400;
+            line-height: 21px;
+            text-align: left;
+            color: #A4A7AB;
+            padding-left: 10px;
+            display: flex;
+            align-items: center;
+        }
+    }
+
+    &__row {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 8px;
+        width: 325px;
+
+        &--email,
+        &--poc-name,
+        &--poc-phone,
+        &--company-name,
+        &--tenant-id,
+        &--company-email-domain,
+        &--sass-subscription-name,
+        &--imo-number,
+        &--company-address,
+        &--input {
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        &--check-box-input {
+            flex-direction: row;
+            align-items: center;
+            gap: 6px;
+        }
+
+        &-label {
+            font-family: Noto Sans;
+            font-size: 14px;
+            font-weight: 600;
+            line-height: 21px;
+            text-align: left;
+            color: #A4A7AB;
+
+
+            &-vs {
+                font-family: Noto Sans;
+                font-size: 14px;
+                font-weight: 600;
+                line-height: 21px;
+                text-align: left;
+                color: #394049;
+                display: flex;
+                justify-content: space-between;
+            }
+        }
+
+        &-label-edit {
+            font-family: Noto Sans;
+            font-size: 14px;
+            font-weight: 600;
+            line-height: 21px;
+            text-align: left;
+            color: #394049;
+        }
+
+        &-content {
+            font-family: Noto Sans;
+            font-size: 14px;
+            font-weight: 400;
+            line-height: 21px;
+            text-align: left;
+            color: #394049;
+        }
+
+        &-content-address {
+            font-family: Noto Sans;
+            font-size: 14px;
+            font-weight: 400;
+            line-height: 21px;
+            text-align: left;
+            color: $grey;
+            white-space: break-spaces;
+        }
+    }
+
+    &__label-edit {
+        font-family: Noto Sans;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 21px;
+        text-align: left;
+        color: #394049;
+
+        &-required {
+            font-family: Noto Sans;
+            font-size: 12px;
+            font-weight: 400;
+            line-height: 18px;
+            text-align: left;
+            color: #646970;
+        }
+    }
+
+    &__label {
+
+        &-required {
+            font-family: Noto Sans;
+            font-size: 12px;
+            font-weight: 400;
+            line-height: 18px;
+            text-align: left;
+            color: #646970;
+        }
+    }
+
+    &__label-vs {
+        font-family: Noto Sans;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 21px;
+        text-align: left;
+        color: #394049;
+    }
+
+    &__row-tile {
+
+        &--poc-phone {
+            font-family: Noto Sans;
+            font-size: 14px;
+            font-weight: 600;
+            line-height: 21px;
+            text-align: left;
+            color: #394049;
+        }
+
+        &--poc-phone-container {
+            display: flex;
+            flex-direction: row;
+            width: fit-content;
+        }
+
+        &--poc-phone-input {
+            padding-left: 10px;
+            border-left: 1px solid #A4A7AB;
+            border-bottom: none;
+            display: flex;
+            align-items: center;
+        }
+    }
+
+    &__input-group {
+        margin-bottom: 16px;
+
+        .profile-settings__input-label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        .profile-settings__input {
+            width: 100%;
+        }
+    }
+
+    &__error-summary {
+        margin-bottom: 16px;
+    }
+}
+
+.profile-settings .mud-tabs-tabbar-content {
+    border-bottom: 1px solid #E4E4E6;
+}
+
+.profile-settings .mud-tabs-tabbar-wrapper {
+    margin-left: 32px;
+}
+
+.mud-select .mud-input.mud-disabled {
+    background-color: white !important;
+}
+
+.profile-settings .mud-input.mud-input-underline.mud-disabled:before {
+    border-bottom-style: none;
+}
+
+.profile-settings .mud-select .mud-disabled .mud-select-input {
+    align-items: center;
+    padding: 0;
+    display: flex !important;
+}
+
+.profile-settings .mud-tab {
+    font-family: Noto Sans;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 21px;
+    text-align: left;
+    color: #797E84;
+    text-transform: none;
+}
+
+.profile-settings .mud-tab.mud-tab-active {
+    color: #066BFC;
+}
+
+.profile-settings .mud-input-underline::before {
+    border: none;
+    box-shadow: none;
+    outline: none;
+}

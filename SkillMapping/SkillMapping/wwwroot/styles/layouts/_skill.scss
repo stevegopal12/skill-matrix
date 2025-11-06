@@ -1,0 +1,23 @@
+﻿.skill {
+    &__view {
+      /*  display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+        align-items: stretch;
+
+        @media (max-width: 768px) {
+            grid-template-columns: 1fr;
+        }*/
+
+        &--manage-type {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            height: 100%;
+        }
+
+        .mud-custom-data-table {
+            height: auto !important;
+        }
+    }
+}

@@ -1,0 +1,47 @@
+﻿.icon {
+    &--bell {
+        background: url("/images/SVG/ic-bell.svg") no-repeat center;
+    }
+
+    &--download {
+        background: url("/images/SVG/ic-download.svg") no-repeat top center;
+    }
+
+    &--file {
+        background: url("/images/SVG/ic-file.svg") no-repeat top center;
+    }
+
+    &--upload {
+        background: url("/images/SVG/ic-upload.svg") no-repeat top center;
+    }
+
+    &--trashcan {
+        background: url("/images/SVG/ic-trashcan.svg") no-repeat top center;
+    }
+
+    &--poligon {
+        background: url("/images/SVG/ic-poligon.svg") no-repeat top center;
+    }
+
+    &--reddot {
+        background: url("/images/SVG/ic-reddot.svg") no-repeat top center;
+    }
+
+    &--noti-icon {
+        background: url("/images/SVG/ic-noti-icon.svg") no-repeat top center;
+    }
+
+    &--upload-unenable {
+        background: url("/images/SVG/ic-upload-unenable.svg") no-repeat top center;
+    }
+
+    &--help {
+        background: url("/images/SVG/ic-help.svg") no-repeat top center;
+    }
+
+    &--arrow-circle {
+        width: 20px;
+        height: 20px;
+        background: url("/images/SVG/ic-arrow-circle.svg") no-repeat top center;
+    }
+}

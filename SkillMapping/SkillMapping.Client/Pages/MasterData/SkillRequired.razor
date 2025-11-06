@@ -1,0 +1,221 @@
+﻿@using SkillMapping.Client.Components.Shared
+@using SkillMapping.Client.Components.Popup
+
+@using SkillMapping.Client.Services.MasterData
+@using SkillMapping.Shared.DTOs.MasterData
+
+@page "/skill-required"
+@inject ISkillRequiredService skillRequiredService
+@inherits PageBase
+
+
+    <div class="skill-required__view">
+        <MudDataGrid Items="skillRequireds" 
+                     Filterable="true" 
+                     FilterMode="@_filterMode" 
+                     FilterCaseSensitivity="@_caseSensitivity"
+                     Dense="true" 
+                     Hover="true" 
+                     Bordered="false" 
+                     @bind-SelectedItem="selectedSkillRequired" 
+                     Class="mud-custom-data-table">
+            <ToolBarContent>
+                <MudText Typo="Typo.h6">Skill Requirements</MudText>
+                <MudSpacer />
+                <div class="d-flex align-center mr-4">
+                    <MudText Class="mr-2">Show Deleted:</MudText>
+                    <MudSwitch T="bool" Value="showDeleted"
+                               Color="Color.Warning"
+                               ValueChanged="OnShowDeletedChanged" />
+                </div>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" ButtonType="ButtonType.Submit" OnClick="AddSkillRequired" Class="ml-3 text-transform-none">
+                    Add New
+                </MudButton>
+            </ToolBarContent>
+
+            <Columns>
+                <PropertyColumn Property="x => x.SkillName" Title="Skill" />
+                <PropertyColumn Property="x => x.RequiredLevelName" Title="Required Level" />
+                <PropertyColumn Property="x => x.JobName" Title="Job" />
+                <TemplateColumn Title="Type">
+                    <CellTemplate>
+                        @(context.Item.IsHighestAchieved ? "Highest Achieved Level in Org" : "Required Level for Role")
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Title="Status" Filterable="false">
+                    <CellTemplate>
+                        @if (context.Item.IsDeleted == true)
+                        {
+                            <MudChip T="string" Color="Color.Warning" Size="Size.Small">
+                                Inactive
+                            </MudChip>
+                        }
+                        else
+                        {
+                            <MudChip T="string" Color="Color.Success" Size="Size.Small">
+                                Active
+                            </MudChip>
+                        }
+                    </CellTemplate>
+                </TemplateColumn>
+                <TemplateColumn Title="Actions" Filterable="false" Sortable="false">
+                    <CellTemplate>
+                        @if (context.Item.IsDeleted == true)
+                        {
+                            <MudIconButton OnClick="@(() => RestoreSkillRequiredAction(context.Item))" Icon="@Icons.Material.Outlined.Undo" Variant="Variant.Text" Color="Color.Primary">Restore</MudIconButton>
+                        }
+                        else
+                        {
+                            <MudIconButton OnClick="@(() => EditSkillRequiredAction(context.Item))" Icon="@Icons.Material.Outlined.Edit" Variant="Variant.Text" Color="Color.Dark">Edit</MudIconButton>
+                            <MudIconButton OnClick="@(() => DeleteSkillRequiredAction(context.Item))" Icon="@Icons.Material.Outlined.Delete" Variant="Variant.Text" Color="Color.Error">Delete</MudIconButton>
+                        }
+                    </CellTemplate>
+                </TemplateColumn>
+            </Columns>
+
+            <PagerContent>
+                <MudDataGridPager T="SkillRequiredDTO" />
+            </PagerContent>
+        </MudDataGrid>
+    </div>
+
+
+@code {
+    // List data
+    private IEnumerable<SkillRequiredDTO> skillRequireds;
+    private IEnumerable<SkillRequiredDTO> allSkillRequireds;
+
+    // State
+    bool isLoading = true;
+    bool showDeleted = false;
+
+    // Model
+    private SkillRequiredDTO selectedSkillRequired = null;
+    private SkillRequiredDTO skillRequiredModel = new SkillRequiredDTO();
+
+    // MudDataGrid filter properties
+    private DataGridFilterMode _filterMode = DataGridFilterMode.Simple;
+    private DataGridFilterCaseSensitivity _caseSensitivity = DataGridFilterCaseSensitivity.Default;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSkillRequireds();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadSkillRequireds()
+    {
+        try
+        {
+            // Load ALL skill requireds (both deleted and non-deleted) using GetAllPagingAsync
+            var response = await skillRequiredService.GetAllPagingAsync(1, int.MaxValue);
+            if (response?.Items != null)
+            {
+                allSkillRequireds = response.Items;
+                
+                // Set names for all items
+                foreach (var item in allSkillRequireds)
+                {
+                    item.JobName = item.Job?.Name ?? "N/A";
+                    item.RequiredLevelName = item.RequiredLevel?.DisplayValue ?? "N/A";
+                    item.SkillName = item.Skill?.SkillName ?? "N/A";
+                }
+                
+                // Filter based on showDeleted flag at client side
+                skillRequireds = allSkillRequireds.Where(x => x.IsDeleted == showDeleted).ToList();
+            }
+            else
+            {
+                skillRequireds = new List<SkillRequiredDTO>();
+                allSkillRequireds = new List<SkillRequiredDTO>();
+            }
+        }
+        catch
+        {
+            skillRequireds = new List<SkillRequiredDTO>();
+            allSkillRequireds = new List<SkillRequiredDTO>();
+        }
+    }
+
+    private async Task AddSkillRequired()
+    {
+        var options = new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false };
+        var parameters = new DialogParameters<SkillRequiredEdit>
+        {
+            { x => x.action, "Add" }
+        };
+        var dialog = await DialogService.ShowAsync<SkillRequiredEdit>("Add Skill Requirement", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            await LoadSkillRequireds();
+        }
+    }
+
+    private async Task EditSkillRequiredAction(SkillRequiredDTO skillRequired)
+    {
+        selectedSkillRequired = skillRequired;
+        if (selectedSkillRequired == null) return;
+
+        var options = new DialogOptions { CloseOnEscapeKey = true, BackdropClick = false };
+        var parameters = new DialogParameters<SkillRequiredEdit>
+        {
+            { x => x.action, "Edit" },
+            { x => x.Input, selectedSkillRequired }
+        };
+        var dialog = await DialogService.ShowAsync<SkillRequiredEdit>("Edit Skill Requirement", parameters, options);
+        var result = await dialog.Result;
+
+        await LoadSkillRequireds();
+    }
+
+    private async Task DeleteSkillRequiredAction(SkillRequiredDTO skillRequired)
+    {
+        var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_ConfirmDelete($"Are you sure you want to delete this requirement?"));
+        if (confirm?.Canceled == true) return;
+
+        await skillRequiredService.DeleteExceptIsDeletedAsync(skillRequired.Id);
+        await LoadSkillRequireds();
+    }
+
+    private async Task RestoreSkillRequiredAction(SkillRequiredDTO skillRequired)
+    {
+        var confirm = await OpenDialogConfirmAsync(OpenDialogConstants.UDM_ConfirmRestore($"Are you sure you want to restore this requirement?"));
+        if (confirm?.Canceled == true) return;
+
+        await skillRequiredService.RestoreAsync(skillRequired.Id);
+        await LoadSkillRequireds();
+    }
+
+    private void OnShowDeletedChanged(bool value)
+    {
+        showDeleted = value;
+        // Filter existing data without calling API
+        FilterSkillRequireds();
+    }
+
+    private void ToggleShowDeleted()
+    {
+        showDeleted = !showDeleted;
+        // Filter existing data without calling API
+        FilterSkillRequireds();
+    }
+
+    private void FilterSkillRequireds()
+    {
+        if (allSkillRequireds != null)
+        {
+            skillRequireds = allSkillRequireds.Where(x => x.IsDeleted == showDeleted).ToList();
+            StateHasChanged();
+        }
+    }
+}

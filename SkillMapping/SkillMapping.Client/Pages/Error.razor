@@ -1,0 +1,24 @@
+﻿@page "/Error"
+@using SkillMapping.Client.Components.Layout
+@layout EmptyLayout
+@inject NavigationManager NavigationManager
+
+<div class="container mt-5">
+    <div class="alert alert-danger" role="alert">
+        <h4 class="alert-heading">Error</h4>
+        <p>@(string.IsNullOrEmpty(Message) ? "An unexpected error occurred." : Message)</p>
+        <hr />
+        <button class="btn btn-primary" @onclick="GoHome">Back to Home</button>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    [SupplyParameterFromQuery]
+    public string? Message { get; set; }
+
+    private void GoHome()
+    {
+        NavigationManager.NavigateTo("/");
+    }
+}
